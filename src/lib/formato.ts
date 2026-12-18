@@ -31,12 +31,12 @@ export const solesLitro = (n: number | string) =>
   "S/ " + Number(n).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 export const ESTADOS: Record<Estado, { texto: string; ayuda: string; clase: string }> = {
-  por_validar: { texto: "Verificando pago", ayuda: "El distribuidor está revisando tu pago.", clase: "bg-amber-100 text-amber-900" },
-  confirmado: { texto: "Aceptado", ayuda: "Tu pago fue verificado y tu pedido tiene fecha y hora de atención.", clase: "bg-sky-100 text-sky-900" },
-  programado: { texto: "En ruta", ayuda: "El camión ya tiene tu vivienda en su recorrido del día.", clase: "bg-indigo-100 text-indigo-900" },
-  entregado: { texto: "Entregado", ayuda: "Tu agua fue entregada.", clase: "bg-emerald-100 text-emerald-900" },
-  rechazado: { texto: "Rechazado", ayuda: "No pudimos verificar tu pago.", clase: "bg-red-100 text-red-900" },
-  cancelado: { texto: "Cancelado", ayuda: "Cancelaste este pedido.", clase: "bg-slate-200 text-slate-700" },
+  por_validar: { texto: "Verificando pago", ayuda: "El distribuidor está revisando tu pago.", clase: "bg-amber-50 text-amber-800 ring-amber-200" },
+  confirmado: { texto: "Aceptado", ayuda: "Tu pago fue verificado y tu pedido tiene fecha y hora de atención.", clase: "bg-oceano-50 text-oceano-800 ring-oceano-200" },
+  programado: { texto: "En ruta", ayuda: "El camión ya tiene tu vivienda en su recorrido del día.", clase: "bg-indigo-50 text-indigo-800 ring-indigo-200" },
+  entregado: { texto: "Entregado", ayuda: "Tu agua fue entregada.", clase: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
+  rechazado: { texto: "Rechazado", ayuda: "No pudimos verificar tu pago.", clase: "bg-red-50 text-red-800 ring-red-200" },
+  cancelado: { texto: "Cancelado", ayuda: "Cancelaste este pedido.", clase: "bg-slate-100 text-slate-600 ring-slate-200" },
 };
 
 export const CILINDRO: Record<EstadoCilindro, { texto: string; clase: string }> = {

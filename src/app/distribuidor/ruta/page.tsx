@@ -1,6 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Aviso, Boton, Cargando, Contenido, Encabezado, Tarjeta, Vacio } from "@/components/ui";
+import {
+  ChevronDown, ChevronUp, CircleCheck, Clock, Droplets, FileDown, MapPinned, Navigation, PackageCheck, Phone, RefreshCw,
+  Route as IconoRuta, Sparkles, TriangleAlert, CircleAlert, type LucideIcon,
+} from "lucide-react";
+import { Aviso, Boton, Cargando, Contenido, Encabezado, Vacio } from "@/components/ui";
 import { Mapa, type Marca } from "@/components/Mapa";
 import { useSesion } from "@/lib/sesion";
 import { rpc } from "@/lib/supabase";
@@ -54,7 +58,23 @@ export default function Ruta() {
     setOrden(ids); // eslint-disable-line react-hooks/set-state-in-effect
   }, [pendientes, base?.lat, base?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!sesion || !todos || !config || !base) return (<><Encabezado titulo="Ruta de entrega" /><Contenido>{msg ? <Aviso>{msg.texto}</Aviso> : <Cargando />}</Contenido></>);
+  const encabezado = (
+    <Encabezado titulo="Ruta de entrega" subtitulo={config ? `Salida: ${config.base_nombre}` : ""}>
+      <div className="flex gap-2">
+        <label className="relative flex-1">
+          <span className="sr-only">Día de entrega</span>
+          <input type="date" value={dia} min={hoyLima(-7)} onChange={(e) => setDia(e.target.value)}
+            className="min-h-11 w-full rounded-full bg-white/15 px-4 text-sm font-bold text-white ring-1 ring-white/25 [color-scheme:dark]" />
+        </label>
+        <button onClick={() => setDia(hoyLima())} aria-pressed={dia === hoyLima()}
+          className={`min-h-11 rounded-full px-4 text-sm font-bold transition ${dia === hoyLima() ? "bg-white text-oceano-800" : "bg-white/15 ring-1 ring-white/25"}`}>Hoy</button>
+        <button onClick={() => setDia(hoyLima(1))} aria-pressed={dia === hoyLima(1)}
+          className={`min-h-11 rounded-full px-4 text-sm font-bold transition ${dia === hoyLima(1) ? "bg-white text-oceano-800" : "bg-white/15 ring-1 ring-white/25"}`}>Mañana</button>
+      </div>
+    </Encabezado>
+  );
+
+  if (!sesion || !todos || !config || !base) return (<>{encabezado}<Contenido>{msg ? <Aviso>{msg.texto}</Aviso> : <Cargando />}</Contenido></>);
 
   const paradas = orden.map((id) => pendientes.find((p) => p.id === id)).filter(Boolean) as Pedido[];
   const km = largoRuta(base, paradas);
@@ -62,8 +82,8 @@ export default function Ruta() {
   const totalL = paradas.reduce((s, p) => s + p.litros, 0);
 
   const marcas: Marca[] = [
-    { ...base, etiqueta: "🚚", color: "#0f172a", popup: config.base_nombre },
-    ...paradas.map((p, i) => ({ lat: p.lat, lng: p.lng, etiqueta: String(i + 1), color: p.estado === "programado" ? "#4338ca" : "#0369a1", popup: `${i + 1}. ${hora(p.hora_programada)} · ${p.poblador} · ${litros(p.litros)}` })),
+    { ...base, tipo: "camion", popup: config.base_nombre },
+    ...paradas.map((p, i) => ({ lat: p.lat, lng: p.lng, tipo: "parada" as const, etiqueta: String(i + 1), popup: `${i + 1}. ${hora(p.hora_programada)} · ${p.poblador} · ${litros(p.litros)}` })),
   ];
 
   const reoptimizar = () => {
@@ -102,68 +122,73 @@ export default function Ruta() {
 
   return (
     <>
-      <Encabezado titulo="Ruta de entrega" subtitulo={`Salida: ${config.base_nombre}`} />
+      {encabezado}
       <Contenido conNav>
-        <div className="flex items-end gap-2">
-          <label className="flex-1 space-y-1">
-            <span className="block font-medium">Día de entrega</span>
-            <input type="date" value={dia} min={hoyLima(-7)} onChange={(e) => setDia(e.target.value)}
-              className="min-h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-lg" />
-          </label>
-          <button onClick={() => setDia(hoyLima())} className="min-h-12 rounded-xl bg-white px-3 font-semibold ring-1 ring-slate-300">Hoy</button>
-          <button onClick={() => setDia(hoyLima(1))} className="min-h-12 rounded-xl bg-white px-3 font-semibold ring-1 ring-slate-300">Mañana</button>
-        </div>
-
         {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
 
         {paradas.length === 0 ? (
-          <Vacio titulo="No hay entregas pendientes para este día" texto="Acepta pedidos en la pestaña Pedidos asignándoles esta fecha y aparecerán aquí." />
+          <Vacio icono={MapPinned} titulo="No hay entregas pendientes para este día" texto="Acepta pedidos en la pestaña Pedidos asignándoles esta fecha y aparecerán aquí." />
         ) : (
           <>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <Dato v={String(paradas.length)} k="paradas" />
-              <Dato v={litros(totalL)} k="a entregar" />
-              <Dato v={km.toFixed(1)} k="km aprox." />
+            <div className="grid grid-cols-3 gap-2">
+              <Dato icono={MapPinned} v={String(paradas.length)} k="paradas" />
+              <Dato icono={Droplets} v={litros(totalL)} k="a entregar" />
+              <Dato icono={IconoRuta} v={`${km.toFixed(1)}`} k="km aprox." />
             </div>
-            <Mapa centro={[base.lat, base.lng]} marcas={marcas} linea={[[base.lat, base.lng], ...paradas.map((p) => [p.lat, p.lng] as [number, number])]} alto={300} />
+            <Mapa centro={[base.lat, base.lng]} marcas={marcas} linea={[[base.lat, base.lng], ...paradas.map((p) => [p.lat, p.lng] as [number, number])]} alto={290} />
 
             {sinGuardar ? (
-              <Tarjeta className="space-y-2 bg-amber-50 ring-amber-200">
-                <p className="font-semibold text-amber-950">Ruta sin guardar</p>
+              <section className="animate-aparecer space-y-3 rounded-3xl bg-gradient-to-br from-amber-50 to-orange-50 p-5 ring-1 ring-amber-200">
+                <p className="flex items-center gap-2 font-extrabold text-amber-950"><TriangleAlert aria-hidden className="size-5 text-amber-600" /> Ruta sin guardar</p>
                 <p className="text-sm text-amber-900">Ordenada por hora de atención y, dentro de cada hora, por cercanía desde la base. Revísala y guárdala para avisar a las familias su n.º de parada.</p>
-                <Boton onClick={guardar} cargando={guardando}>✓ Guardar ruta del {fecha(dia)}</Boton>
-              </Tarjeta>
+                <Boton onClick={guardar} cargando={guardando}><CircleCheck aria-hidden className="size-5" /> Guardar ruta del {fecha(dia)}</Boton>
+              </section>
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 <a href={enlaceGoogleMaps(base, paradas)} target="_blank" rel="noreferrer"
-                  className="inline-flex min-h-12 items-center justify-center rounded-xl bg-sky-700 px-3 font-semibold text-white">🧭 Navegar</a>
-                <Boton variante="secundario" onClick={() => pdfHojaRuta(dia, config.base_nombre, paradas, km)}>📄 Hoja de ruta</Boton>
+                  className="inline-flex min-h-13 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-oceano-600 to-oceano-800 px-3 font-bold text-white shadow-boton transition active:scale-[0.98]">
+                  <Navigation aria-hidden className="size-5" /> Navegar
+                </a>
+                <Boton variante="secundario" onClick={() => pdfHojaRuta(dia, config.base_nombre, paradas, km)}><FileDown aria-hidden className="size-5" /> Hoja de ruta</Boton>
               </div>
             )}
-            <Boton variante="fantasma" onClick={reoptimizar}>↻ Volver a optimizar (hora + cercanía)</Boton>
+            <Boton variante="fantasma" onClick={reoptimizar}><RefreshCw aria-hidden className="size-4" /> Volver a optimizar (hora + cercanía)</Boton>
 
-            <ol className="space-y-2">
+            <ol className="relative space-y-3 before:absolute before:bottom-6 before:left-[27px] before:top-6 before:w-0.5 before:rounded-full before:bg-gradient-to-b before:from-oceano-300 before:to-cyan-200">
               {paradas.map((p, i) => (
-                <li key={p.id}>
-                  <Tarjeta className="flex gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sky-700 text-lg font-bold text-white">{i + 1}</span>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="font-bold">{p.poblador}</p>
-                      <p className="text-sm font-semibold text-sky-800">🕒 {hora(p.hora_programada)} · {litros(p.litros)}{p.limpieza ? " · 🧽 limpieza" : ""}</p>
-                      <p className="text-sm text-slate-700">{p.direccion}</p>
-                      {p.referencia && <p className="text-sm text-slate-500">{p.referencia}</p>}
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        <a href={`tel:${p.telefono}`} className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-sky-800 ring-1 ring-sky-300">📞 Llamar</a>
-                        {p.estado === "programado" && !sinGuardar && (
-                          <button onClick={() => setEntregando(p)} className="min-h-10 rounded-lg bg-emerald-600 px-3 text-sm font-semibold text-white">✓ Entregado</button>
-                        )}
+                <li key={p.id} className="relative flex animate-aparecer gap-3">
+                  <span className="relative z-10 mt-4 grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-oceano-600 to-oceano-800 text-lg font-extrabold text-white shadow-boton ring-4 ring-fondo">{i + 1}</span>
+                  <div className="min-w-0 flex-1 rounded-3xl bg-white p-4 shadow-tarjeta ring-1 ring-slate-900/[0.04]">
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="cifras inline-flex items-center gap-1 rounded-full bg-oceano-50 px-2.5 py-0.5 text-xs font-extrabold text-oceano-800">
+                          <Clock aria-hidden className="size-3.5" /> {hora(p.hora_programada)}
+                        </span>
+                        <p className="mt-1.5 font-extrabold">{p.poblador}</p>
+                        <p className="cifras flex items-center gap-1.5 text-sm font-bold text-oceano-700">
+                          {litros(p.litros)}{p.limpieza && <><span className="text-slate-300">·</span><Sparkles aria-hidden className="size-3.5 text-cyan-600" /> limpieza</>}
+                        </p>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <button aria-label={`Subir parada ${i + 1}`} disabled={i === 0} onClick={() => mover(i, -1)}
+                          className="grid size-10 place-items-center rounded-xl bg-slate-50 text-slate-600 ring-1 ring-slate-200 transition active:scale-95 disabled:opacity-30"><ChevronUp aria-hidden className="size-5" /></button>
+                        <button aria-label={`Bajar parada ${i + 1}`} disabled={i === paradas.length - 1} onClick={() => mover(i, 1)}
+                          className="grid size-10 place-items-center rounded-xl bg-slate-50 text-slate-600 ring-1 ring-slate-200 transition active:scale-95 disabled:opacity-30"><ChevronDown aria-hidden className="size-5" /></button>
                       </div>
                     </div>
-                    <div className="flex flex-col gap-1">
-                      <button aria-label={`Subir parada ${i + 1}`} disabled={i === 0} onClick={() => mover(i, -1)} className="size-10 rounded-lg ring-1 ring-slate-300 disabled:opacity-30">▲</button>
-                      <button aria-label={`Bajar parada ${i + 1}`} disabled={i === paradas.length - 1} onClick={() => mover(i, 1)} className="size-10 rounded-lg ring-1 ring-slate-300 disabled:opacity-30">▼</button>
+                    <p className="mt-2 text-sm text-slate-600">{p.direccion}</p>
+                    {p.referencia && <p className="text-sm text-slate-400">{p.referencia}</p>}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <a href={`tel:${p.telefono}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-oceano-50 px-3 text-sm font-bold text-oceano-800 transition active:scale-95">
+                        <Phone aria-hidden className="size-4" /> Llamar
+                      </a>
+                      {p.estado === "programado" && !sinGuardar && (
+                        <button onClick={() => setEntregando(p)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 px-3 text-sm font-bold text-white shadow-sm transition active:scale-95">
+                          <PackageCheck aria-hidden className="size-4" /> Entregado
+                        </button>
+                      )}
                     </div>
-                  </Tarjeta>
+                  </div>
                 </li>
               ))}
             </ol>
@@ -171,13 +196,16 @@ export default function Ruta() {
         )}
 
         {entregadosDia.length > 0 && (
-          <details className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-            <summary className="cursor-pointer font-semibold">✅ Entregados este día ({entregadosDia.length})</summary>
-            <ul className="mt-2 divide-y divide-slate-100">
+          <details className="group rounded-3xl bg-white p-4 shadow-tarjeta ring-1 ring-slate-900/[0.04]">
+            <summary className="flex cursor-pointer list-none items-center gap-2 font-extrabold">
+              <CircleCheck aria-hidden className="size-5 text-emerald-600" /> Entregados este día ({entregadosDia.length})
+              <ChevronDown aria-hidden className="ml-auto size-5 text-slate-400 transition group-open:rotate-180" />
+            </summary>
+            <ul className="mt-3 divide-y divide-slate-100">
               {entregadosDia.map((p) => (
-                <li key={p.id} className="flex justify-between py-2 text-sm">
-                  <span>{p.poblador} · {litros(p.litros)}</span>
-                  {p.estado_cilindro && <span className={`rounded px-2 ${CILINDRO[p.estado_cilindro].clase}`}>{CILINDRO[p.estado_cilindro].texto}</span>}
+                <li key={p.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                  <span className="font-semibold">{p.poblador} · <span className="cifras">{litros(p.litros)}</span></span>
+                  {p.estado_cilindro && <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${CILINDRO[p.estado_cilindro].clase}`}>{CILINDRO[p.estado_cilindro].texto}</span>}
                 </li>
               ))}
             </ul>
@@ -190,39 +218,52 @@ export default function Ruta() {
   );
 }
 
-function Dato({ v, k }: { v: string; k: string }) {
+function Dato({ v, k, icono: Icono }: { v: string; k: string; icono: LucideIcon }) {
   return (
-    <div className="rounded-xl bg-white p-2 ring-1 ring-slate-200">
-      <p className="text-2xl font-extrabold text-sky-800">{v}</p>
-      <p className="text-xs text-slate-600">{k}</p>
+    <div className="rounded-3xl bg-white p-3 shadow-tarjeta ring-1 ring-slate-900/[0.04]">
+      <Icono aria-hidden className="mb-1 size-4 text-oceano-500" />
+      <p className="cifras text-xl font-extrabold leading-tight text-oceano-950">{v}</p>
+      <p className="text-xs font-semibold text-slate-500">{k}</p>
     </div>
   );
 }
 
-/** Registro rápido de la entrega con el estado de higiene del cilindro. */
+const OPCIONES_HIGIENE: { k: EstadoCilindro; I: LucideIcon; desc: string; color: string }[] = [
+  { k: "limpio", I: CircleCheck, desc: "Sin sedimentos ni olores", color: "text-emerald-600" },
+  { k: "aceptable", I: CircleAlert, desc: "Requiere limpieza pronto", color: "text-amber-600" },
+  { k: "sucio", I: TriangleAlert, desc: "Sedimentos, algas u olor", color: "text-red-600" },
+];
+
+/** Registro rápido de la entrega con el estado de higiene del cilindro (hoja inferior, una mano). */
 function HojaEntrega({ p, onCerrar, onConfirmar }:
   { p: Pedido; onCerrar: () => void; onConfirmar: (e: EstadoCilindro, obs: string) => Promise<void> }) {
   const [estado, setEstado] = useState<EstadoCilindro | null>(null);
   const [obs, setObs] = useState("");
   const [cargando, setCargando] = useState(false);
   return (
-    <div className="fixed inset-0 z-[2000] flex items-end bg-black/40" role="dialog" aria-modal="true" aria-labelledby="titulo-entrega" onClick={onCerrar}>
-      <div className="mx-auto w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 pb-8" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[2000] flex items-end bg-oceano-950/50 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="titulo-entrega" onClick={onCerrar}>
+      <div className="mx-auto w-full max-w-md animate-subir space-y-4 rounded-t-[2rem] bg-white p-5 pb-[max(env(safe-area-inset-bottom),24px)] shadow-flotante" onClick={(e) => e.stopPropagation()}>
+        <span aria-hidden className="mx-auto block h-1.5 w-12 rounded-full bg-slate-200" />
         <div>
-          <h2 id="titulo-entrega" className="text-xl font-bold">Entrega a {p.poblador}</h2>
-          <p className="text-slate-600">{litros(p.litros)}{p.limpieza ? " · con limpieza de cilindro" : ""}</p>
+          <h2 id="titulo-entrega" className="text-xl font-extrabold tracking-tight">Entrega a {p.poblador}</h2>
+          <p className="cifras text-slate-500">{litros(p.litros)}{p.limpieza ? " · con limpieza de cilindro" : ""}</p>
         </div>
         <fieldset className="space-y-2">
-          <legend className="mb-2 font-semibold">¿Cómo estaban los cilindros de almacenamiento?</legend>
-          {(["limpio", "aceptable", "sucio"] as const).map((k) => (
-            <label key={k} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-4 ring-2 ${estado === k ? "ring-sky-700 bg-sky-50" : "ring-slate-200"}`}>
-              <input type="radio" name="hig" checked={estado === k} onChange={() => setEstado(k)} className="size-5 accent-sky-700" />
-              <span className={`rounded px-2 py-0.5 font-semibold ${CILINDRO[k].clase}`}>{CILINDRO[k].texto}</span>
+          <legend className="mb-2 font-bold">¿Cómo estaban los cilindros de almacenamiento?</legend>
+          {OPCIONES_HIGIENE.map(({ k, I, desc, color }) => (
+            <label key={k} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl px-4 transition ${estado === k ? "bg-oceano-50 ring-2 ring-oceano-500" : "ring-1 ring-slate-200"}`}>
+              <input type="radio" name="hig" checked={estado === k} onChange={() => setEstado(k)} className="sr-only" />
+              <I aria-hidden className={`size-6 shrink-0 ${color}`} />
+              <span className="flex-1">
+                <span className="block font-bold">{CILINDRO[k].texto}</span>
+                <span className="block text-xs text-slate-500">{desc}</span>
+              </span>
+              <span aria-hidden className={`size-5 rounded-full ring-2 transition ${estado === k ? "bg-oceano-600 ring-oceano-600 shadow-[inset_0_0_0_3px_white]" : "ring-slate-300"}`} />
             </label>
           ))}
         </fieldset>
         <input aria-label="Observación" placeholder="Observación (opcional)" value={obs} onChange={(e) => setObs(e.target.value)}
-          className="min-h-12 w-full rounded-xl border-2 border-slate-300 px-3" />
+          className="min-h-12 w-full rounded-2xl border border-slate-200 px-4" />
         <div className="grid grid-cols-2 gap-2">
           <Boton variante="secundario" onClick={onCerrar}>Cancelar</Boton>
           <Boton variante="exito" disabled={!estado} cargando={cargando}

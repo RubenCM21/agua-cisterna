@@ -117,6 +117,51 @@ Registro (con validación) → pedido de 3 cilindros + limpieza (total S/ 39.00 
 
 ---
 
+## Prompt 5 — Rediseño visual
+
+> «Podrías mejorar el diseño, se ve muy básico, ahora sí tómate tu tiempo»
+
+**Interpretación:** crear una identidad visual propia y coherente (no solo retocar colores) sin perder la usabilidad para el público objetivo ni romper el flujo probado.
+
+### 5.1 Sistema de diseño
+
+| Elemento | Antes | Después |
+|---|---|---|
+| Marca | Emoji 💧 + texto | Logo propio (gota con ola, SVG) y logotipo “Agua**Ya**” |
+| Tipografía | Fuente del sistema | Plus Jakarta Sans (legible, cálida, con cifras tabulares para montos y litros) |
+| Color | `sky` de Tailwind | Paleta “océano” (azul profundo → cian) definida como tokens en `globals.css` |
+| Iconos | Emojis | Set coherente (lucide): cada estado del pedido tiene su icono |
+| Cabeceras | Barra azul plana | Degradado con ola y burbujas; muestran resúmenes contextuales (KPIs del día, tarifas vigentes, filtros de periodo) |
+| Navegación | Barra pegada al borde | Barra flotante al alcance del pulgar; “Pedir agua” destacado |
+| Carga | Spinner | Esqueletos con la forma del contenido |
+| Mapa | Gotas con emoji | Marcadores propios (casa, camión, paradas numeradas) y ruta punteada con halo |
+| PDF | Banda azul simple | Cabecera con la marca, franja cian y filas alternadas |
+
+### 5.2 Pantallas con mejoras de experiencia, no solo de estilo
+
+- **Portada:** ilustración propia del camión cisterna llegando al asentamiento; pasos numerados; señales de confianza.
+- **Pedir agua:** un **tanque animado** que se llena según los litros (hace tangible una cifra abstracta); modalidades como tarjetas con precio visible; tarjeta de pago oscura que concentra la acción (monto + número Yape + Copiar).
+- **Mi pedido:** tarjeta principal tipo **ticket** con fecha y hora en bloques grandes; línea de tiempo con iconos y pulso en el paso actual.
+- **Pedidos (distribuidor):** resumen del día en la cabecera (por validar, entregas hoy, litros hoy); tarjetas con avatar de iniciales; panel de aceptación con chips de fecha y hora.
+- **Ruta:** paradas como línea de tiempo vertical con la hora de cada una; hoja inferior para registrar la higiene con iconos de estado.
+- **Reportes:** gráfico de barras de litros por día (una serie, un tono, tooltip y vista en tabla, según la guía de visualización de datos); barra de higiene con iconos + etiqueta (nunca solo color).
+- **Tarifas:** vista previa “Así verá el poblador tus precios”.
+
+### 5.3 Iteraciones (revisión visual con capturas)
+
+| # | Qué se vio | Cambio |
+|---|---|---|
+| 1 | La hoja blanca de la portada tapaba las ruedas del camión. | Margen inferior en la ilustración. |
+| 2 | El texto de ayuda de litros se partía (“~200 / L”). | Texto más corto: “Un cilindro común ≈ 200 L”. |
+| 3 | El botón Plin seleccionado tenía poco contraste. | Degradado más oscuro (teal-600 → cyan-700). |
+| 4 | Los 6 indicadores de Reportes ocupaban demasiado alto. | Tarjetas horizontales compactas (icono + cifra + etiqueta). |
+| 5 | En Tarifas, “1,000 L” se partía en dos líneas. | Vista previa convertida en tabla de 3 columnas. |
+| 6 | En el mapa de ruta solo se dibujaba el primer tramo. | La línea se recrea al cambiar el recorrido y el renderizador usa más margen. |
+| 7 | En escritorio la ilustración terminaba en un corte recto. | Difuminado horizontal con `mask-image` en pantallas anchas. |
+| 8 | La prueba E2E usaba nombres de botón con “✓”. | Se actualizaron los selectores; el flujo completo vuelve a pasar. |
+
+---
+
 ## Cómo continuar esta bitácora
 
 Agrega cada nuevo prompt como una sección `## Prompt N`, con: el texto del prompt, la interpretación, las decisiones y las iteraciones que generó.

@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Aviso, Boton, Cargando, Campo, Contenido, Encabezado, Tarjeta } from "@/components/ui";
+import { LogOut, MapPin, Signpost } from "lucide-react";
+import { Avatar, Aviso, Boton, Cargando, Campo, Contenido, Encabezado, Tarjeta, Titulo } from "@/components/ui";
 import { SelectorUbicacion } from "@/components/SelectorUbicacion";
 import { actualizarUsuario, cerrarSesion, useSesion } from "@/lib/sesion";
 import { rpc } from "@/lib/supabase";
@@ -35,18 +36,29 @@ function Formulario({ token, usuario }: { token: string; usuario: Usuario }) {
 
   return (
     <>
-      <Encabezado titulo="Mi casa" subtitulo={`${usuario.nombre} · ${usuario.telefono}`} />
+      <Encabezado titulo="Mi casa" subtitulo="Dónde y a quién entregamos el agua">
+        <div className="flex items-center gap-3 rounded-2xl bg-white/10 p-3 ring-1 ring-white/15">
+          <Avatar nombre={usuario.nombre} />
+          <div className="min-w-0">
+            <p className="truncate font-extrabold">{usuario.nombre}</p>
+            <p className="cifras text-sm text-oceano-100">{usuario.telefono}</p>
+          </div>
+        </div>
+      </Encabezado>
       <Contenido conNav>
         <form onSubmit={guardar} className="space-y-4">
+          <Titulo>Ubicación de la vivienda</Titulo>
           <SelectorUbicacion lat={pos.lat} lng={pos.lng} onCambiar={(lat, lng) => setPos({ lat, lng })} />
-          <Campo id="dir" etiqueta="Dirección" value={f.direccion} onChange={(e) => setF({ ...f, direccion: e.target.value })} />
-          <Campo id="ref" etiqueta="Referencia" value={f.referencia} onChange={(e) => setF({ ...f, referencia: e.target.value })} />
+          <Tarjeta className="space-y-5">
+            <Campo id="dir" icono={MapPin} etiqueta="Dirección" value={f.direccion} onChange={(e) => setF({ ...f, direccion: e.target.value })} />
+            <Campo id="ref" icono={Signpost} etiqueta="Referencia" value={f.referencia} onChange={(e) => setF({ ...f, referencia: e.target.value })} />
+          </Tarjeta>
           {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
           <Boton type="submit" cargando={cargando}>Guardar cambios</Boton>
         </form>
-        <Tarjeta>
-          <Boton variante="peligro" onClick={async () => { await cerrarSesion(); router.replace("/"); }}>Cerrar sesión</Boton>
-        </Tarjeta>
+        <Boton variante="peligro" onClick={async () => { await cerrarSesion(); router.replace("/"); }}>
+          <LogOut aria-hidden className="size-5" /> Cerrar sesión
+        </Boton>
       </Contenido>
     </>
   );

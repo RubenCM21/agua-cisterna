@@ -12,4 +12,7 @@ Usuarios objetivo: familias de asentamientos humanos (celulares de gama baja, da
 | **Diseño minimalista** (#8) | Una tarea por pantalla, flujos de 2 pasos con barra de progreso, una acción principal por vista. |
 | **Ayuda a recuperarse de errores** (#9) | Mensajes del servidor en lenguaje claro (“Ese celular ya está registrado. Usa ‘Ingresar’”), errores junto al campo, aviso de sin conexión. |
 | **Accesibilidad** | Objetivos táctiles ≥ 48 px, texto base 16–18 px, contraste AA, foco visible, `aria-live` en el contador, roles `tablist`/`dialog`, etiquetas en todos los campos, iconos acompañados de texto. |
+| **Estética y diseño minimalista** | Sistema de diseño propio (tokens de color, tipografía, radios y sombras), iconos coherentes con texto, jerarquía clara: una cifra protagonista por tarjeta. |
+| **Visualizar lo abstracto** | El tanque se llena según los litros pedidos; la fecha y hora se muestran como un ticket; la ruta como línea de paradas. |
+| **Movimiento con propósito** | Animaciones cortas de aparición y del agua; se desactivan con `prefers-reduced-motion`. |
 | **Ergonomía móvil** | Navegación inferior al alcance del pulgar; botones principales a todo el ancho; hoja inferior (bottom sheet) para registrar la entrega con una mano. |

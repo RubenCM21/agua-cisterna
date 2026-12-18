@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Aviso, Boton, Campo, Contenido, Encabezado } from "@/components/ui";
+import { Home, KeyRound, MapPin, Signpost, Smartphone, User } from "lucide-react";
+import { Aviso, Boton, Campo, Contenido, Encabezado, Tarjeta } from "@/components/ui";
 import { SelectorUbicacion } from "@/components/SelectorUbicacion";
 import { rpc } from "@/lib/supabase";
 import { guardarSesion } from "@/lib/sesion";
@@ -52,31 +53,40 @@ export default function Registro() {
   return (
     <>
       <Encabezado titulo="Crear cuenta" subtitulo={`Paso ${paso} de 2 · ${paso === 1 ? "Tus datos" : "Tu vivienda"}`} atras={paso === 1 ? "/" : undefined}
-        accion={paso === 2 ? <button onClick={() => setPaso(1)} className="min-h-11 rounded-lg px-3 hover:bg-sky-600">Atrás</button> : undefined} />
-      <div className="mx-auto h-1.5 w-full max-w-md bg-sky-100" aria-hidden>
-        <div className="h-full bg-sky-600 transition-all" style={{ width: paso === 1 ? "50%" : "100%" }} />
-      </div>
+        accion={paso === 2 ? <button onClick={() => setPaso(1)} className="min-h-11 rounded-full px-4 text-sm font-bold ring-1 ring-white/30 hover:bg-white/10">Atrás</button> : undefined}>
+        <div className="grid grid-cols-2 gap-2" aria-hidden>
+          {[{ n: 1, t: "Tus datos", I: User }, { n: 2, t: "Tu vivienda", I: Home }].map(({ n, t, I }) => (
+            <div key={n} className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-sm font-bold transition ${paso >= n ? "bg-white text-oceano-800" : "bg-white/10 text-white/70"}`}>
+              <I className="size-4" /> {t}
+            </div>
+          ))}
+        </div>
+      </Encabezado>
       <Contenido>
         {paso === 1 ? (
+          <Tarjeta>
           <form onSubmit={siguiente} className="space-y-5" noValidate>
-            <Campo id="nombre" etiqueta="Nombre y apellido" autoComplete="name" value={f.nombre} onChange={set("nombre")} error={errores.nombre} autoFocus />
-            <Campo id="tel" etiqueta="Número de celular" inputMode="numeric" maxLength={9} autoComplete="tel-national" placeholder="9XXXXXXXX"
+            <Campo id="nombre" icono={User} etiqueta="Nombre y apellido" autoComplete="name" value={f.nombre} onChange={set("nombre")} error={errores.nombre} autoFocus />
+            <Campo id="tel" icono={Smartphone} etiqueta="Número de celular" inputMode="numeric" maxLength={9} autoComplete="tel-national" placeholder="9XXXXXXXX"
               value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value.replace(/\D/g, "") })}
               ayuda="Con este número ingresarás a la app." error={errores.telefono} />
-            <Campo id="pin" etiqueta="Crea una clave de 4 números" type="password" inputMode="numeric" maxLength={4} autoComplete="new-password"
+            <Campo id="pin" icono={KeyRound} etiqueta="Crea una clave de 4 números" type="password" inputMode="numeric" maxLength={4} autoComplete="new-password"
               value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, "") })} error={errores.pin} />
             <Boton type="submit">Continuar</Boton>
           </form>
+          </Tarjeta>
         ) : (
           <form onSubmit={crear} className="space-y-5" noValidate>
             <div className="space-y-2">
-              <p className="text-base font-medium text-slate-800">¿Dónde entregamos el agua?</p>
+              <p className="px-1 text-base font-extrabold text-slate-900">¿Dónde entregamos el agua?</p>
               <SelectorUbicacion lat={pos.lat} lng={pos.lng} onCambiar={(lat, lng) => setPos({ lat, lng })} />
               {errores.mapa && <p className="text-sm font-medium text-red-700">{errores.mapa}</p>}
             </div>
-            <Campo id="dir" etiqueta="Dirección" placeholder="Mz. B Lt. 4, AA.HH. Nueva Rinconada" value={f.direccion} onChange={set("direccion")} error={errores.direccion} />
-            <Campo id="ref" etiqueta="Referencia (opcional)" placeholder="Frente a la losa deportiva" value={f.referencia} onChange={set("referencia")}
+            <Tarjeta className="space-y-5">
+            <Campo id="dir" icono={MapPin} etiqueta="Dirección" placeholder="Mz. B Lt. 4, AA.HH. Nueva Rinconada" value={f.direccion} onChange={set("direccion")} error={errores.direccion} />
+            <Campo id="ref" icono={Signpost} etiqueta="Referencia (opcional)" placeholder="Frente a la losa deportiva" value={f.referencia} onChange={set("referencia")}
               ayuda="Ayuda al chofer a encontrar tu casa." />
+            </Tarjeta>
             {error && <Aviso>{error}</Aviso>}
             <Boton type="submit" cargando={cargando}>Crear mi cuenta</Boton>
           </form>

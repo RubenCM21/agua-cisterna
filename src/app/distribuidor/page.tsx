@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Aviso, Boton, BotonLink, Cargando, Contenido, Encabezado, Fila, Insignia, Tarjeta, Vacio } from "@/components/ui";
+import { CalendarCheck, Check, ClipboardCheck, Clock, Droplets, Hourglass, MapPin, Phone, Route, Signpost, Sparkles, X } from "lucide-react";
+import { Avatar, Aviso, Boton, BotonLink, Cargando, Chip, Contenido, Encabezado, Insignia, Vacio } from "@/components/ui";
 import { useSesion } from "@/lib/sesion";
 import { rpc } from "@/lib/supabase";
 import { METODO, fecha, hora, hoyLima, litros, soles } from "@/lib/formato";
@@ -34,7 +35,29 @@ export default function PedidosDistribuidor() {
     return () => clearInterval(t);
   }, [cargar]);
 
-  if (!sesion || !pedidos) return (<><Encabezado titulo="Pedidos" /><Contenido>{error ? <Aviso>{error}</Aviso> : <Cargando />}</Contenido></>);
+  const hoy = hoyLima();
+  const deHoy = (pedidos ?? []).filter((p) => p.estado !== "por_validar" && p.fecha_programada === hoy);
+  const resumen = [
+    { k: "Por validar", v: String((pedidos ?? []).filter((p) => p.estado === "por_validar").length), I: Hourglass },
+    { k: "Entregas hoy", v: String(deHoy.length), I: CalendarCheck },
+    { k: "Litros hoy", v: litros(deHoy.reduce((s, p) => s + p.litros, 0)), I: Droplets },
+  ];
+
+  const encabezado = (
+    <Encabezado titulo="Pedidos" subtitulo={sesion?.usuario.nombre ?? ""}>
+      <div className="grid grid-cols-3 gap-2">
+        {resumen.map(({ k, v, I }) => (
+          <div key={k} className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur">
+            <I aria-hidden className="mb-1 size-4 text-cyan-300" />
+            <p className="cifras text-xl font-extrabold leading-none">{pedidos ? v : "–"}</p>
+            <p className="mt-1 text-[11px] font-semibold text-oceano-100">{k}</p>
+          </div>
+        ))}
+      </div>
+    </Encabezado>
+  );
+
+  if (!sesion || !pedidos) return (<>{encabezado}<Contenido>{error ? <Aviso>{error}</Aviso> : <Cargando />}</Contenido></>);
 
   const conteo = (e: Pestana) => pedidos.filter((p) => p.estado === e).length;
   const lista = pedidos.filter((p) => p.estado === pestana);
@@ -53,25 +76,31 @@ export default function PedidosDistribuidor() {
 
   return (
     <>
-      <Encabezado titulo="Pedidos" subtitulo={sesion.usuario.nombre} />
-      <div className="sticky top-16 z-[999] bg-slate-50/95 backdrop-blur">
-        <div role="tablist" aria-label="Estado de pedidos" className="mx-auto grid max-w-md grid-cols-3 gap-1 p-2">
-          {PESTANAS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={pestana === t.id} onClick={() => setPestana(t.id)}
-              className={`min-h-12 rounded-xl px-1 text-sm font-semibold ${pestana === t.id ? "bg-sky-700 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>
-              {t.texto} <span className={`ml-1 rounded-full px-1.5 ${pestana === t.id ? "bg-white/25" : "bg-slate-100"}`}>{conteo(t.id)}</span>
-            </button>
-          ))}
+      {encabezado}
+      <div className="sticky top-0 z-[999] bg-fondo/90 backdrop-blur-xl">
+        <div role="tablist" aria-label="Estado de pedidos" className="mx-auto grid max-w-md grid-cols-3 gap-1 px-4 py-2">
+          {PESTANAS.map((t) => {
+            const activo = pestana === t.id;
+            return (
+              <button key={t.id} role="tab" aria-selected={activo} onClick={() => setPestana(t.id)}
+                className={`flex min-h-12 items-center justify-center gap-1.5 rounded-2xl text-sm font-extrabold transition
+                  ${activo ? "bg-white text-oceano-800 shadow-tarjeta ring-1 ring-slate-900/5" : "text-slate-500 hover:text-slate-800"}`}>
+                {t.texto}
+                <span className={`cifras min-w-6 rounded-full px-1.5 text-xs leading-6 ${activo ? "bg-oceano-600 text-white" : "bg-slate-200 text-slate-600"}`}>{conteo(t.id)}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
       <Contenido conNav>
         {error && <Aviso>{error}</Aviso>}
         {aviso && <Aviso tipo="exito">{aviso}</Aviso>}
-        {pestana === "confirmado" && lista.length > 0 && (
-          <BotonLink href="/distribuidor/ruta">🚚 Ordenar la ruta de entrega</BotonLink>
+        {pestana !== "por_validar" && lista.length > 0 && (
+          <BotonLink href="/distribuidor/ruta" variante="suave"><Route aria-hidden className="size-5" /> Ordenar la ruta de entrega</BotonLink>
         )}
         {lista.length === 0 ? (
-          <Vacio titulo={pestana === "por_validar" ? "No hay pagos por revisar" : pestana === "confirmado" ? "No hay pedidos aceptados sin ruta" : "No hay entregas programadas"}
+          <Vacio icono={ClipboardCheck}
+            titulo={pestana === "por_validar" ? "No hay pagos por revisar" : pestana === "confirmado" ? "No hay pedidos aceptados sin ruta" : "No hay entregas en ruta"}
             texto="Esta lista se actualiza sola cada 30 segundos." />
         ) : (
           <ul className="space-y-3">
@@ -100,61 +129,85 @@ function TarjetaPedido({ p, onValidar }:
   };
 
   return (
-    <li>
-      <Tarjeta className="space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-lg font-bold">{p.poblador}</p>
-            <a href={`tel:${p.telefono}`} className="text-sky-800 underline">📞 {p.telefono}</a>
-          </div>
-          <Insignia estado={p.estado} />
+    <li className="animate-aparecer overflow-hidden rounded-3xl bg-white shadow-tarjeta ring-1 ring-slate-900/[0.04]">
+      <div className="flex items-center gap-3 p-4 pb-3">
+        <Avatar nombre={p.poblador ?? "?"} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-extrabold">{p.poblador}</p>
+          <a href={`tel:${p.telefono}`} className="cifras inline-flex items-center gap-1 text-sm font-semibold text-oceano-700">
+            <Phone aria-hidden className="size-3.5" /> {p.telefono}
+          </a>
         </div>
-        <div className="rounded-xl bg-slate-50 p-3">
-          <Fila k="Pedido" v={<b>{litros(p.litros)}</b>} />
-          <Fila k="Servicio" v={p.limpieza ? "💧 + 🧽 Agua y limpieza" : "💧 Solo agua"} />
-          <Fila k="Dirección" v={p.direccion} />
-          {p.referencia && <Fila k="Referencia" v={p.referencia} />}
-          {p.fecha_programada && <Fila k="Atención" v={<b>{`${fecha(p.fecha_programada)} · ${hora(p.hora_programada)}`}{p.orden_ruta ? ` · parada #${p.orden_ruta}` : ""}</b>} />}
+        <Insignia estado={p.estado} />
+      </div>
+
+      <div className="mx-4 grid grid-cols-2 gap-2">
+        <div className="rounded-2xl bg-oceano-50 p-3">
+          <p className="text-xs font-semibold text-oceano-700">Pedido</p>
+          <p className="cifras text-xl font-extrabold text-oceano-950">{litros(p.litros)}</p>
         </div>
-        <div className={`rounded-xl p-3 ${p.estado === "por_validar" ? "bg-amber-50 ring-1 ring-amber-200" : "bg-slate-50"}`}>
-          <Fila k="Monto pagado" v={<b className="text-lg">{soles(p.total)}</b>} />
-          <Fila k={METODO[p.metodo_pago]} v={<span className="font-mono font-bold">{p.codigo_operacion}</span>} />
-          <Fila k="Enviado" v={fecha(p.creado_en, true)} />
+        <div className="rounded-2xl bg-slate-50 p-3">
+          <p className="text-xs font-semibold text-slate-500">Servicio</p>
+          <p className="flex items-center gap-1.5 pt-1 text-sm font-extrabold text-slate-800">
+            {p.limpieza ? <><Sparkles aria-hidden className="size-4 text-cyan-600" /> Agua y limpieza</> : <><Droplets aria-hidden className="size-4 text-oceano-600" /> Solo agua</>}
+          </p>
         </div>
-        {p.estado === "por_validar" && (
-          modo === "aceptar" ? (
-            <div className="space-y-3 rounded-xl bg-emerald-50 p-3">
-              <p className="font-semibold text-emerald-950">¿Cuándo lo atenderás?</p>
+      </div>
+
+      <div className="space-y-1.5 px-4 py-3 text-sm text-slate-600">
+        <p className="flex items-start gap-2"><MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-slate-400" /> {p.direccion}</p>
+        {p.referencia && <p className="flex items-start gap-2"><Signpost aria-hidden className="mt-0.5 size-4 shrink-0 text-slate-400" /> {p.referencia}</p>}
+        {p.fecha_programada && (
+          <p className="flex items-center gap-2 font-bold text-slate-900">
+            <Clock aria-hidden className="size-4 shrink-0 text-oceano-600" />
+            Atención: {`${fecha(p.fecha_programada)} · ${hora(p.hora_programada)}`}{p.orden_ruta ? ` · parada #${p.orden_ruta}` : ""}
+          </p>
+        )}
+      </div>
+
+      <div className={`mx-4 mb-4 rounded-2xl p-3 ${p.estado === "por_validar" ? "bg-amber-50 ring-1 ring-amber-200" : "bg-slate-50"}`}>
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm font-semibold text-slate-600">Monto pagado</span>
+          <span className="cifras text-xl font-extrabold">{soles(p.total)}</span>
+        </div>
+        <div className="flex items-baseline justify-between text-sm">
+          <span className="text-slate-500">{METODO[p.metodo_pago]} · {fecha(p.creado_en, true)}</span>
+          <span className="cifras font-mono font-bold text-slate-900">{p.codigo_operacion}</span>
+        </div>
+      </div>
+
+      {p.estado === "por_validar" && (
+        <div className="border-t border-slate-100 bg-slate-50/50 p-4">
+          {modo === "aceptar" ? (
+            <div className="animate-aparecer space-y-3">
+              <p className="font-extrabold text-slate-900">¿Cuándo lo atenderás?</p>
               <div className="flex gap-2">
                 <input type="date" aria-label="Fecha de atención" value={dia} min={hoyLima()} onChange={(e) => setDia(e.target.value)}
-                  className="min-h-12 flex-1 rounded-xl border-2 border-emerald-200 bg-white px-3" />
-                <button type="button" onClick={() => setDia(hoyLima())} className={`min-h-12 rounded-xl px-3 text-sm font-semibold ring-1 ${dia === hoyLima() ? "bg-emerald-700 text-white ring-emerald-700" : "bg-white ring-emerald-300"}`}>Hoy</button>
-                <button type="button" onClick={() => setDia(hoyLima(1))} className={`min-h-12 rounded-xl px-3 text-sm font-semibold ring-1 ${dia === hoyLima(1) ? "bg-emerald-700 text-white ring-emerald-700" : "bg-white ring-emerald-300"}`}>Mañana</button>
+                  className="min-h-11 flex-1 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold" />
+                <Chip activo={dia === hoyLima()} onClick={() => setDia(hoyLima())}>Hoy</Chip>
+                <Chip activo={dia === hoyLima(1)} onClick={() => setDia(hoyLima(1))}>Mañana</Chip>
               </div>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Hora de atención">
-                {HORAS.map((h) => (
-                  <button key={h} type="button" onClick={() => setHoraSel(h)} aria-pressed={horaSel === h}
-                    className={`min-h-11 rounded-full px-3 text-sm font-semibold ring-1 ${horaSel === h ? "bg-emerald-700 text-white ring-emerald-700" : "bg-white ring-emerald-300"}`}>{h}</button>
-                ))}
+                {HORAS.map((h) => <Chip key={h} activo={horaSel === h} onClick={() => setHoraSel(h)} className="cifras">{h}</Chip>)}
                 <input type="time" aria-label="Otra hora" value={horaSel} onChange={(e) => setHoraSel(e.target.value)}
-                  className="min-h-11 rounded-full border-2 border-emerald-200 bg-white px-3 text-sm" />
+                  className="min-h-11 rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold" />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 pt-1">
                 <Boton variante="secundario" onClick={() => setModo("")}>Volver</Boton>
                 <Boton variante="exito" disabled={!dia || !horaSel} cargando={cargando === "ok"} onClick={() => accion(true)}>Aceptar</Boton>
               </div>
             </div>
           ) : modo === "rechazar" ? (
-            <div className="space-y-3 rounded-xl bg-red-50 p-3">
-              <p className="font-semibold text-red-900">¿Por qué rechazas este pago?</p>
+            <div className="animate-aparecer space-y-3">
+              <p className="font-extrabold text-red-900">¿Por qué rechazas este pago?</p>
               <div className="flex flex-wrap gap-2">
                 {MOTIVOS.map((m) => (
-                  <button key={m} type="button" onClick={() => setMotivo(m)}
-                    className={`min-h-10 rounded-full px-3 text-sm ring-1 ${motivo === m ? "bg-red-700 text-white ring-red-700" : "bg-white ring-red-300"}`}>{m}</button>
+                  <button key={m} type="button" onClick={() => setMotivo(m)} aria-pressed={motivo === m}
+                    className={`min-h-10 rounded-full px-3 text-sm font-semibold transition ${motivo === m ? "bg-red-600 text-white" : "bg-white text-red-800 ring-1 ring-red-200"}`}>{m}</button>
                 ))}
               </div>
               <input aria-label="Otro motivo" placeholder="Otro motivo…" value={motivo} onChange={(e) => setMotivo(e.target.value)}
-                className="min-h-12 w-full rounded-xl border-2 border-red-200 bg-white px-3" />
+                className="min-h-12 w-full rounded-2xl border border-red-200 bg-white px-4" />
               <div className="grid grid-cols-2 gap-2">
                 <Boton variante="secundario" onClick={() => setModo("")}>Volver</Boton>
                 <Boton variante="peligro" disabled={!motivo.trim()} cargando={cargando === "no"} onClick={() => accion(false)}>Rechazar</Boton>
@@ -162,12 +215,12 @@ function TarjetaPedido({ p, onValidar }:
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <Boton variante="peligro" onClick={() => setModo("rechazar")}>✕ Rechazar</Boton>
-              <Boton variante="exito" onClick={() => setModo("aceptar")}>✓ Aceptar</Boton>
+              <Boton variante="peligro" onClick={() => setModo("rechazar")}><X aria-hidden className="size-5" /> Rechazar</Boton>
+              <Boton variante="exito" onClick={() => setModo("aceptar")}><Check aria-hidden className="size-5" /> Aceptar</Boton>
             </div>
-          )
-        )}
-      </Tarjeta>
+          )}
+        </div>
+      )}
     </li>
   );
 }

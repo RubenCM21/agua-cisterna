@@ -1,5 +1,62 @@
 @import "tailwindcss";
 
+/* ===== Sistema de diseño AguaYa ===== */
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  /* Océano: color de marca (confianza, agua limpia) */
+  --color-oceano-50: #eef7ff;
+  --color-oceano-100: #d9edff;
+  --color-oceano-200: #bbe0ff;
+  --color-oceano-300: #8ccdff;
+  --color-oceano-400: #55b0fd;
+  --color-oceano-500: #2e90f9;
+  --color-oceano-600: #1772ee;
+  --color-oceano-700: #105bd6;
+  --color-oceano-800: #144aad;
+  --color-oceano-900: #163f88;
+  --color-oceano-950: #0f2752;
+
+  /* Superficie de fondo, ligeramente fría */
+  --color-fondo: #f4f7fb;
+
+  --shadow-tarjeta: 0 1px 2px rgb(15 39 82 / 0.04), 0 10px 30px -14px rgb(15 39 82 / 0.18);
+  --shadow-flotante: 0 12px 40px -12px rgb(15 39 82 / 0.35);
+  --shadow-boton: 0 8px 20px -8px rgb(16 91 214 / 0.55);
+
+  --animate-ola: ola 6s linear infinite;
+  --animate-ola-lenta: ola 9s linear infinite reverse;
+  --animate-aparecer: aparecer 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-subir: subir 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes ola {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes aparecer {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes subir {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+  }
+}
+
 html { -webkit-tap-highlight-color: transparent; }
-body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; }
-.leaflet-container { font: inherit; }
+body {
+  font-size: 16px;
+  background:
+    radial-gradient(1200px 400px at 50% -200px, rgb(46 144 249 / 0.10), transparent 70%),
+    var(--color-fondo);
+  background-attachment: fixed;
+}
+.leaflet-container { font: inherit; background: #e8eef5; }
+.leaflet-popup-content { font-weight: 600; margin: 10px 14px; }
+
+/* Números alineados en montos y litros */
+.cifras { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

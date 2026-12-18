@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Aviso, Boton, Campo, Contenido, Encabezado } from "@/components/ui";
+import { KeyRound, Smartphone } from "lucide-react";
+import { Aviso, Boton, Campo, Contenido, Encabezado, Tarjeta } from "@/components/ui";
 import { rpc } from "@/lib/supabase";
 import { guardarSesion, inicioDe } from "@/lib/sesion";
 import type { Sesion } from "@/lib/tipos";
@@ -32,18 +33,20 @@ export default function Ingresar() {
 
   return (
     <>
-      <Encabezado titulo="Ingresar" atras="/" />
+      <Encabezado titulo="Ingresar" subtitulo="Con tu celular y tu clave de 4 números" atras="/" />
       <Contenido>
+        <Tarjeta>
         <form onSubmit={enviar} className="space-y-5" noValidate>
-          <Campo id="tel" etiqueta="Número de celular" inputMode="numeric" autoComplete="tel-national" maxLength={9}
+          <Campo id="tel" icono={Smartphone} etiqueta="Número de celular" inputMode="numeric" autoComplete="tel-national" maxLength={9}
             placeholder="9XXXXXXXX" value={telefono} onChange={(e) => setTelefono(e.target.value.replace(/\D/g, ""))} autoFocus />
-          <Campo id="pin" etiqueta="Clave de 4 números" type="password" inputMode="numeric" autoComplete="current-password"
+          <Campo id="pin" icono={KeyRound} etiqueta="Clave de 4 números" type="password" inputMode="numeric" autoComplete="current-password"
             maxLength={4} placeholder="••••" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
           {error && <Aviso>{error}</Aviso>}
           <Boton type="submit" cargando={cargando}>Ingresar</Boton>
         </form>
-        <p className="pt-4 text-center text-slate-700">
-          ¿Es tu primera vez? <Link href="/registro" className="font-semibold text-sky-800 underline">Crea tu cuenta</Link>
+        </Tarjeta>
+        <p className="pt-2 text-center text-slate-600">
+          ¿Es tu primera vez? <Link href="/registro" className="font-bold text-oceano-700 underline decoration-oceano-300 underline-offset-4">Crea tu cuenta</Link>
         </p>
       </Contenido>
     </>
