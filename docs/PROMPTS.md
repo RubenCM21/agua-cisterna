@@ -78,6 +78,45 @@ Registro (con validación) → pedido de 3 cilindros + limpieza (total S/ 39.00 
 
 ---
 
+## Prompt 4 — Verificar contra la especificación de roles
+
+> «¿cumple esto?: … ROL Poblador: … indica cuánta agua requiere su hogar (expresada en litros) y decide el nivel de servicio según las modalidades tarifarias: adquirir solo agua (cuyo costo depende del volumen solicitado y el precio por litro vigente) o sumar el servicio de mantenimiento y limpieza de cilindro (sujeto a un monto fijo adicional) … consultar posteriormente si fue aceptado o rechazado, así como la fecha y hora programada para la entrega. ROL Distribuidor: … definiendo cuánto cuesta el litro de agua y cuál es el monto fijo por mantenimiento … decidiendo en cada caso si acepta o rechaza el pedido asignando una fecha y hora de atención para aquellos que sean aprobados … módulo de reportes … litros entregados y el monto facturado … filtrados según las necesidades de seguimiento.»
+
+**Interpretación:** auditar el prototipo requisito por requisito y corregir las brechas.
+
+### 4.1 Auditoría
+
+| Requisito | Antes | Después |
+|---|---|---|
+| Identificación, ubicación y contacto | ✅ | ✅ |
+| Cantidad **en litros** | ❌ por cilindros | ✅ litros (atajos 200/500/1000/2000 L, ±100 L o escribir) |
+| Precio **por litro** vigente | ❌ por cilindro | ✅ `config.precio_litro`, congelado en cada pedido |
+| Limpieza como **monto fijo** | ❌ por cilindro | ✅ `config.monto_limpieza`, se suma una vez |
+| Ver total, pagar por adelantado, registrar la transacción | ✅ | ✅ |
+| **Confirmación** del registro | Implícita | ✅ Mensaje “Pedido #N registrado” al enviar |
+| Saber si fue aceptado o rechazado | ✅ | ✅ (con motivo de rechazo en el historial) |
+| **Fecha y hora** de entrega | ❌ solo fecha, asignada al armar la ruta | ✅ el distribuidor asigna fecha **y hora** al **aceptar**; el poblador las ve |
+| Tarifas: precio del litro y monto fijo | ❌ | ✅ |
+| Aceptar/rechazar asignando fecha y hora | ❌ | ✅ panel “¿Cuándo lo atenderás?” (Hoy/Mañana + horas frecuentes u otra hora) |
+| Ruta optimizada por proximidad | ✅ | ✅ ahora respeta la hora asignada: por hora y, dentro de cada hora, por cercanía |
+| Reportes en pantalla y PDF con litros y facturado | ✅ | ✅ + litros pendientes, ticket promedio, % de rechazo |
+| Reportes **filtrados** | Solo fechas | ✅ fechas + estado (el filtro también se aplica al PDF) |
+
+### 4.2 Cambios
+
+- Migración `0003_litros_y_horario.sql`: tarifas por litro y limpieza fija; `pedidos.hora_programada`; `validar_pedido` exige fecha y hora al aceptar (y rechaza fechas pasadas); `programar_ruta` solo ordena pedidos aceptados para esa fecha; reporte con nuevos indicadores.
+- Interfaz: pantalla “Pedir agua” en litros con selección de modalidad; tarjetas de aceptación con fecha/hora; ruta y hoja de ruta con la hora de cada parada; filtros por estado en reportes; tarifas con equivalencias (por cilindro de 200 L y por m³) y un ejemplo de cálculo.
+
+### 4.3 Iteraciones
+
+| # | Qué pasó | Cambio aplicado |
+|---|---|---|
+| 1 | El pedido demo “por validar” (933333333) había sido cancelado desde la web publicada. | Se conservó como historial y se creó un pedido nuevo por validar para la demo. |
+| 2 | Prueba E2E: la confirmación “Pedido #N registrado” no aparecía. Next.js 16 conserva el estado de pantallas ya visitadas, así que el valor inicial no se recalculaba. | El aviso se lee en un `useEffect`, que se vuelve a ejecutar cada vez que la pantalla se muestra. |
+| 3 | Prueba E2E completa | ✅ 600 L + limpieza = S/ 24.00 + S/ 15.00 = S/ 39.00 → registro confirmado → aceptado para hoy 10:00 → el poblador ve fecha y hora → ruta de 4 paradas por hora y cercanía → entrega con higiene → reporte filtrado por estado → PDFs → tarifas guardadas. |
+
+---
+
 ## Cómo continuar esta bitácora
 
 Agrega cada nuevo prompt como una sección `## Prompt N`, con: el texto del prompt, la interpretación, las decisiones y las iteraciones que generó.

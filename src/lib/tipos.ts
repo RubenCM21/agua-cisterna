@@ -24,11 +24,9 @@ export interface Pedido {
   poblador_id: string;
   poblador?: string;
   telefono?: string;
-  cilindros: number;
   litros: number;
   limpieza: boolean;
-  cilindros_limpieza: number;
-  precio_cilindro: number;
+  precio_litro: number;
   precio_limpieza: number;
   monto_agua: number;
   monto_limpieza: number;
@@ -42,6 +40,7 @@ export interface Pedido {
   lat: number;
   lng: number;
   fecha_programada: string | null;
+  hora_programada: string | null;
   orden_ruta: number | null;
   estado_cilindro: EstadoCilindro | null;
   observacion_entrega: string | null;
@@ -51,9 +50,10 @@ export interface Pedido {
 }
 
 export interface Config {
-  precio_cilindro: number;
-  litros_por_cilindro: number;
-  precio_limpieza: number;
+  precio_litro: number;
+  monto_limpieza: number;
+  litros_minimo: number;
+  litros_maximo: number;
   base_nombre: string;
   base_lat: number;
   base_lng: number;
@@ -73,9 +73,11 @@ export interface Reporte {
   pedidos_total: number;
   por_estado: Partial<Record<Estado, number>>;
   entregados: number;
-  cilindros_despachados: number;
-  litros_despachados: number;
+  litros_entregados: number;
+  litros_pendientes: number;
   limpiezas: number;
+  ticket_promedio: number;
+  tasa_rechazo: number;
   facturado_agua: number;
   facturado_limpieza: number;
   facturado_total: number;
@@ -84,7 +86,8 @@ export interface Reporte {
   por_dia: { dia: string; pedidos: number; litros: number; total: number }[];
   detalle: {
     id: number; fecha: string; poblador: string; telefono: string; direccion: string;
-    cilindros: number; litros: number; limpieza: boolean; total: number; estado: Estado;
+    litros: number; limpieza: boolean; total: number; estado: Estado;
+    fecha_programada: string | null; hora_programada: string | null;
     estado_cilindro: EstadoCilindro | null; metodo_pago: string; codigo_operacion: string;
   }[];
 }

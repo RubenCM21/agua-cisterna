@@ -23,10 +23,17 @@ export const hoyLima = (offsetDias = 0) => {
   return d.toLocaleDateString("en-CA", { timeZone: "America/Lima" });
 };
 
+/** "10:00:00" -> "10:00" */
+export const hora = (h: string | null | undefined) => (h ? h.slice(0, 5) : "");
+
+/** Precio por litro con 4 decimales si hace falta (ej. S/ 0.04). */
+export const solesLitro = (n: number | string) =>
+  "S/ " + Number(n).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
 export const ESTADOS: Record<Estado, { texto: string; ayuda: string; clase: string }> = {
   por_validar: { texto: "Verificando pago", ayuda: "El distribuidor está revisando tu pago.", clase: "bg-amber-100 text-amber-900" },
-  confirmado: { texto: "Pago confirmado", ayuda: "Tu pago fue aprobado. Pronto te asignaremos fecha de entrega.", clase: "bg-sky-100 text-sky-900" },
-  programado: { texto: "Entrega programada", ayuda: "El camión ya tiene tu pedido en su ruta.", clase: "bg-indigo-100 text-indigo-900" },
+  confirmado: { texto: "Aceptado", ayuda: "Tu pago fue verificado y tu pedido tiene fecha y hora de atención.", clase: "bg-sky-100 text-sky-900" },
+  programado: { texto: "En ruta", ayuda: "El camión ya tiene tu vivienda en su recorrido del día.", clase: "bg-indigo-100 text-indigo-900" },
   entregado: { texto: "Entregado", ayuda: "Tu agua fue entregada.", clase: "bg-emerald-100 text-emerald-900" },
   rechazado: { texto: "Rechazado", ayuda: "No pudimos verificar tu pago.", clase: "bg-red-100 text-red-900" },
   cancelado: { texto: "Cancelado", ayuda: "Cancelaste este pedido.", clase: "bg-slate-200 text-slate-700" },

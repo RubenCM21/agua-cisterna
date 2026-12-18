@@ -3,9 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Aviso, Boton, Cargando, Contenido, Encabezado, Insignia, Tarjeta, Vacio } from "@/components/ui";
 import { useSesion } from "@/lib/sesion";
 import { rpc } from "@/lib/supabase";
-import { CILINDRO, fecha, hoyLima, litros, soles } from "@/lib/formato";
+import { CILINDRO, ESTADOS, fecha, hora, hoyLima, litros, soles } from "@/lib/formato";
 import { pdfReporte } from "@/lib/pdf";
-import type { Reporte } from "@/lib/tipos";
+import type { Estado, Reporte } from "@/lib/tipos";
+
+const FILTROS: (Estado | "todos")[] = ["todos", "por_validar", "confirmado", "programado", "entregado", "rechazado", "cancelado"];
 
 const PERIODOS = [
   { id: "hoy", texto: "Hoy", rango: () => [hoyLima(), hoyLima()] },
@@ -19,6 +21,7 @@ export default function Reportes() {
   const [hasta, setHasta] = useState(hoyLima());
   const [r, setR] = useState<Reporte | null>(null);
   const [error, setError] = useState("");
+  const [filtro, setFiltro] = useState<Estado | "todos">("todos");
 
   const cargar = useCallback(async () => {
     if (!sesion) return;
@@ -31,6 +34,7 @@ export default function Reportes() {
 
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect
 
+  const detalle = r ? r.detalle.filter((d) => filtro === "todos" || d.estado === filtro) : [];
   const higieneTotal = r ? (r.higiene.limpio ?? 0) + (r.higiene.aceptable ?? 0) + (r.higiene.sucio ?? 0) : 0;
 
   return (
@@ -59,17 +63,19 @@ export default function Reportes() {
         {r && (
           <>
             <Tarjeta className="bg-sky-700 text-white ring-0">
-              <p className="text-sky-100">Facturación acumulada (entregados)</p>
+              <p className="text-sky-100">Monto facturado (pedidos entregados)</p>
               <p className="text-4xl font-extrabold">{soles(r.facturado_total)}</p>
               <p className="text-sm text-sky-100">Agua {soles(r.facturado_agua)} · Limpieza {soles(r.facturado_limpieza)}</p>
               <p className="mt-2 text-sm text-sky-100">Cobrado por adelantado y pendiente de entrega: <b className="text-white">{soles(r.cobrado_por_entregar)}</b></p>
             </Tarjeta>
 
             <div className="grid grid-cols-2 gap-2">
-              <Kpi v={litros(r.litros_despachados)} k="Volumen despachado" />
-              <Kpi v={String(r.cilindros_despachados)} k="Cilindros entregados" />
-              <Kpi v={`${r.entregados} / ${r.pedidos_total}`} k="Pedidos entregados" />
-              <Kpi v={String(r.limpiezas)} k="Cilindros limpiados" />
+              <Kpi v={litros(r.litros_entregados)} k="Litros entregados" />
+              <Kpi v={litros(r.litros_pendientes)} k="Litros aceptados por entregar" />
+              <Kpi v={`${r.entregados} / ${r.pedidos_total}`} k="Pedidos entregados / registrados" />
+              <Kpi v={String(r.limpiezas)} k="Servicios de limpieza" />
+              <Kpi v={soles(r.ticket_promedio)} k="Ticket promedio" />
+              <Kpi v={`${r.tasa_rechazo}%`} k="Pedidos rechazados" />
             </div>
 
             <Tarjeta className="space-y-3">
@@ -102,17 +108,28 @@ export default function Reportes() {
               )}
             </Tarjeta>
 
-            <Boton onClick={() => pdfReporte(r)}>📄 Descargar reporte en PDF</Boton>
-
-            <h2 className="pt-2 font-bold">Detalle de pedidos ({r.detalle.length})</h2>
-            {r.detalle.length === 0 ? <Vacio titulo="Sin pedidos en este periodo" /> : (
+            <h2 className="pt-2 font-bold">Detalle de pedidos ({detalle.length})</h2>
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filtrar por estado">
+              {FILTROS.map((f) => {
+                const n = f === "todos" ? r.detalle.length : (r.por_estado[f] ?? 0);
+                return (
+                  <button key={f} onClick={() => setFiltro(f)} aria-pressed={filtro === f}
+                    className={`min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold ring-1 ${filtro === f ? "bg-sky-700 text-white ring-sky-700" : "bg-white ring-slate-300"}`}>
+                    {f === "todos" ? "Todos" : ESTADOS[f].texto} ({n})
+                  </button>
+                );
+              })}
+            </div>
+            <Boton onClick={() => pdfReporte(r, detalle, filtro === "todos" ? "Todos" : ESTADOS[filtro].texto)}>📄 Descargar reporte en PDF</Boton>
+            {detalle.length === 0 ? <Vacio titulo="Sin pedidos con este filtro" /> : (
               <ul className="space-y-2">
-                {r.detalle.map((d) => (
+                {detalle.map((d) => (
                   <li key={d.id}>
                     <Tarjeta className="flex items-center justify-between gap-2 p-3">
                       <div className="min-w-0">
                         <p className="truncate font-semibold">#{d.id} {d.poblador}</p>
-                        <p className="text-sm text-slate-600">{fecha(d.fecha)} · {d.cilindros} cil. · {soles(d.total)}</p>
+                        <p className="text-sm text-slate-600">{fecha(d.fecha)} · {litros(d.litros)}{d.limpieza ? " + limp." : ""} · {soles(d.total)}</p>
+                        {d.fecha_programada && <p className="text-sm text-slate-500">Atención: {fecha(d.fecha_programada)} {hora(d.hora_programada)}</p>}
                       </div>
                       <Insignia estado={d.estado} />
                     </Tarjeta>

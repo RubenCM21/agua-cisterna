@@ -6,12 +6,12 @@ Prototipo funcional de **aplicación web móvil** para ordenar el abastecimiento
 
 | Rol | Qué puede hacer |
 |---|---|
-| **Poblador** (familia) | Crear cuenta con celular + clave de 4 dígitos y marcar su vivienda en el mapa (GPS en un toque). Pedir cilindros de agua y, opcionalmente, **limpieza de cilindros**. Pagar por Yape/Plin/transferencia y registrar el n.º de operación. Seguir el estado de su pedido (línea de tiempo), ver fecha y número de parada. Cancelar mientras no esté validado. |
-| **Distribuidor** | Validar o rechazar pagos (con motivo). Armar la **ruta del día** ordenada por cercanía (vecino más cercano + mejora 2‑opt), ajustarla, guardarla y navegarla en Google Maps. Registrar cada entrega con el **estado de higiene del cilindro**. Administrar **tarifas** (precio por cilindro, litros por cilindro, limpieza, número Yape) y el punto de salida del camión. Ver **reportes consolidados** (volumen despachado, facturación acumulada, cobrado pendiente, higiene, entregas por día) y **exportarlos a PDF**, además de la **hoja de ruta en PDF**. |
+| **Poblador** (familia) | Se identifica con nombre, celular (contacto) y clave de 4 dígitos, y ubica su vivienda en el mapa (GPS en un toque) con dirección y referencia. Indica **cuántos litros** necesita y elige la modalidad: **solo agua** (litros × precio por litro vigente) o **agua + limpieza de cilindro** (monto fijo adicional). Ve el **total calculado**, **paga por adelantado** (Yape/Plin/transferencia) y registra el n.º de operación. Recibe la **confirmación del registro** y luego consulta si su pedido fue **aceptado o rechazado** (con motivo), con la **fecha y hora de entrega** y su n.º de parada. |
+| **Distribuidor** | Configura las **tarifas vigentes**: precio por litro y monto fijo de limpieza. Revisa los pedidos pagados y los **acepta asignando fecha y hora de atención** o los **rechaza** con motivo. Organiza las entregas aprobadas de cada día en una **ruta optimizada**: respeta la hora asignada y, dentro de cada hora, ordena por **proximidad entre viviendas** (vecino más cercano + 2‑opt); puede ajustarla y navegarla en Google Maps. Registra cada entrega con el **estado de higiene del cilindro**. **Reportes** en pantalla y en **PDF**, filtrados por **rango de fechas y estado**: litros entregados, monto facturado (agua / limpieza), litros y cobros pendientes, ticket promedio, % de rechazo, higiene y entregas por día. También descarga la **hoja de ruta en PDF**. |
 
 ## Flujo del pedido (trazable)
 
-`por_validar → confirmado → programado → entregado` (o `rechazado` / `cancelado`).
+`por_validar` (registrado y pagado) → `confirmado` (aceptado, con fecha y hora) → `programado` (en la ruta, con n.º de parada) → `entregado`; o `rechazado` (con motivo) / `cancelado`.
 Cada cambio queda registrado en la tabla `pedido_eventos` con fecha y usuario, y el poblador lo ve como línea de tiempo.
 
 ## Cuentas de prueba
@@ -19,8 +19,8 @@ Cada cambio queda registrado en la tabla `pedido_eventos` con fecha y usuario, y
 | Rol | Celular | Clave |
 |---|---|---|
 | Distribuidor | 999000000 | 1234 |
-| Poblador (pago por validar) | 933333333 | 1234 |
-| Pobladores (pagos confirmados) | 911111111 · 922222222 · 944444444 | 1234 |
+| Poblador (pedido por validar) | 933333333 | 1234 |
+| Pobladores (pedidos aceptados para hoy) | 911111111 · 922222222 · 944444444 | 1234 |
 
 ## Tecnología
 
@@ -51,7 +51,7 @@ cp .env.example .env.local   # completa URL y publishable key de Supabase
 npm run dev
 ```
 
-Base de datos: aplica `supabase/migrations/*.sql` y luego `supabase/seed.sql` en un proyecto Supabase.
+Base de datos: aplica en orden `supabase/migrations/0001…0003` y luego `supabase/seed.sql` en un proyecto Supabase.
 
 ## Documentación del proceso
 

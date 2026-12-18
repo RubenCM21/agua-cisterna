@@ -4,8 +4,8 @@ import { Aviso, Boton, Cargando, Contenido, Encabezado, Tarjeta, Vacio } from "@
 import { Mapa, type Marca } from "@/components/Mapa";
 import { useSesion } from "@/lib/sesion";
 import { rpc } from "@/lib/supabase";
-import { CILINDRO, fecha, hoyLima, litros } from "@/lib/formato";
-import { enlaceGoogleMaps, largoRuta, optimizarRuta } from "@/lib/ruta";
+import { CILINDRO, fecha, hora, hoyLima, litros } from "@/lib/formato";
+import { enlaceGoogleMaps, largoRuta, optimizarPorHorario } from "@/lib/ruta";
 import { pdfHojaRuta } from "@/lib/pdf";
 import type { Config, EstadoCilindro, Pedido } from "@/lib/tipos";
 
@@ -33,9 +33,9 @@ export default function Ruta() {
 
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect
 
-  // Pendientes del día: los confirmados (sin fecha) + los ya programados para ese día
+  // Pendientes del día: pedidos aceptados con atención en esa fecha (con o sin ruta guardada)
   const pendientes = useMemo(
-    () => (todos ?? []).filter((p) => p.estado === "confirmado" || (p.estado === "programado" && p.fecha_programada === dia)),
+    () => (todos ?? []).filter((p) => (p.estado === "confirmado" || p.estado === "programado") && p.fecha_programada === dia),
     [todos, dia],
   );
   const entregadosDia = useMemo(
@@ -49,7 +49,7 @@ export default function Ruta() {
     if (!base) return;
     const hayNuevos = pendientes.some((p) => p.estado === "confirmado");
     const ids = hayNuevos
-      ? optimizarRuta(base, pendientes).map((p) => p.id)
+      ? optimizarPorHorario(base, pendientes).map((p) => p.id)
       : [...pendientes].sort((a, b) => (a.orden_ruta ?? 0) - (b.orden_ruta ?? 0)).map((p) => p.id);
     setOrden(ids); // eslint-disable-line react-hooks/set-state-in-effect
   }, [pendientes, base?.lat, base?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,20 +59,19 @@ export default function Ruta() {
   const paradas = orden.map((id) => pendientes.find((p) => p.id === id)).filter(Boolean) as Pedido[];
   const km = largoRuta(base, paradas);
   const sinGuardar = paradas.some((p, i) => p.estado !== "programado" || p.orden_ruta !== i + 1);
-  const totalCil = paradas.reduce((s, p) => s + p.cilindros, 0);
   const totalL = paradas.reduce((s, p) => s + p.litros, 0);
 
   const marcas: Marca[] = [
     { ...base, etiqueta: "🚚", color: "#0f172a", popup: config.base_nombre },
-    ...paradas.map((p, i) => ({ lat: p.lat, lng: p.lng, etiqueta: String(i + 1), color: p.estado === "programado" ? "#4338ca" : "#0369a1", popup: `${i + 1}. ${p.poblador} · ${p.cilindros} cil.` })),
+    ...paradas.map((p, i) => ({ lat: p.lat, lng: p.lng, etiqueta: String(i + 1), color: p.estado === "programado" ? "#4338ca" : "#0369a1", popup: `${i + 1}. ${hora(p.hora_programada)} · ${p.poblador} · ${litros(p.litros)}` })),
   ];
 
   const reoptimizar = () => {
     const antes = km;
-    const nuevo = optimizarRuta(base, paradas);
+    const nuevo = optimizarPorHorario(base, paradas);
     setOrden(nuevo.map((p) => p.id));
     const despues = largoRuta(base, nuevo);
-    setMsg({ tipo: "info", texto: despues < antes - 0.01 ? `Ruta optimizada: ${antes.toFixed(1)} → ${despues.toFixed(1)} km.` : "La ruta ya es la más corta posible." });
+    setMsg({ tipo: "info", texto: despues < antes - 0.01 ? `Ruta optimizada: ${antes.toFixed(1)} → ${despues.toFixed(1)} km.` : "La ruta ya es la más corta respetando los horarios." });
   };
 
   const mover = (i: number, d: -1 | 1) => {
@@ -118,12 +117,12 @@ export default function Ruta() {
         {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
 
         {paradas.length === 0 ? (
-          <Vacio titulo="No hay entregas pendientes para este día" texto="Aprueba pagos en la pestaña Pedidos para sumarlos a la ruta." />
+          <Vacio titulo="No hay entregas pendientes para este día" texto="Acepta pedidos en la pestaña Pedidos asignándoles esta fecha y aparecerán aquí." />
         ) : (
           <>
             <div className="grid grid-cols-3 gap-2 text-center">
               <Dato v={String(paradas.length)} k="paradas" />
-              <Dato v={String(totalCil)} k={`cil. · ${litros(totalL)}`} />
+              <Dato v={litros(totalL)} k="a entregar" />
               <Dato v={km.toFixed(1)} k="km aprox." />
             </div>
             <Mapa centro={[base.lat, base.lng]} marcas={marcas} linea={[[base.lat, base.lng], ...paradas.map((p) => [p.lat, p.lng] as [number, number])]} alto={300} />
@@ -131,7 +130,7 @@ export default function Ruta() {
             {sinGuardar ? (
               <Tarjeta className="space-y-2 bg-amber-50 ring-amber-200">
                 <p className="font-semibold text-amber-950">Ruta sin guardar</p>
-                <p className="text-sm text-amber-900">Ordenada por cercanía desde la base. Revisa y guárdala para avisar a las familias.</p>
+                <p className="text-sm text-amber-900">Ordenada por hora de atención y, dentro de cada hora, por cercanía desde la base. Revísala y guárdala para avisar a las familias su n.º de parada.</p>
                 <Boton onClick={guardar} cargando={guardando}>✓ Guardar ruta del {fecha(dia)}</Boton>
               </Tarjeta>
             ) : (
@@ -141,7 +140,7 @@ export default function Ruta() {
                 <Boton variante="secundario" onClick={() => pdfHojaRuta(dia, config.base_nombre, paradas, km)}>📄 Hoja de ruta</Boton>
               </div>
             )}
-            <Boton variante="fantasma" onClick={reoptimizar}>↻ Volver a optimizar por cercanía</Boton>
+            <Boton variante="fantasma" onClick={reoptimizar}>↻ Volver a optimizar (hora + cercanía)</Boton>
 
             <ol className="space-y-2">
               {paradas.map((p, i) => (
@@ -149,7 +148,8 @@ export default function Ruta() {
                   <Tarjeta className="flex gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sky-700 text-lg font-bold text-white">{i + 1}</span>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="font-bold">{p.poblador} · {p.cilindros} cil.{p.limpieza ? " · 🧽" : ""}</p>
+                      <p className="font-bold">{p.poblador}</p>
+                      <p className="text-sm font-semibold text-sky-800">🕒 {hora(p.hora_programada)} · {litros(p.litros)}{p.limpieza ? " · 🧽 limpieza" : ""}</p>
                       <p className="text-sm text-slate-700">{p.direccion}</p>
                       {p.referencia && <p className="text-sm text-slate-500">{p.referencia}</p>}
                       <div className="flex flex-wrap gap-2 pt-1">
@@ -176,7 +176,7 @@ export default function Ruta() {
             <ul className="mt-2 divide-y divide-slate-100">
               {entregadosDia.map((p) => (
                 <li key={p.id} className="flex justify-between py-2 text-sm">
-                  <span>{p.poblador} · {p.cilindros} cil.</span>
+                  <span>{p.poblador} · {litros(p.litros)}</span>
                   {p.estado_cilindro && <span className={`rounded px-2 ${CILINDRO[p.estado_cilindro].clase}`}>{CILINDRO[p.estado_cilindro].texto}</span>}
                 </li>
               ))}
@@ -210,7 +210,7 @@ function HojaEntrega({ p, onCerrar, onConfirmar }:
       <div className="mx-auto w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 pb-8" onClick={(e) => e.stopPropagation()}>
         <div>
           <h2 id="titulo-entrega" className="text-xl font-bold">Entrega a {p.poblador}</h2>
-          <p className="text-slate-600">{p.cilindros} cilindros{p.limpieza ? " · con limpieza" : ""}</p>
+          <p className="text-slate-600">{litros(p.litros)}{p.limpieza ? " · con limpieza de cilindro" : ""}</p>
         </div>
         <fieldset className="space-y-2">
           <legend className="mb-2 font-semibold">¿Cómo estaban los cilindros de almacenamiento?</legend>

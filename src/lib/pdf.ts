@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import type { Pedido, Reporte } from "./tipos";
-import { CILINDRO, ESTADOS, METODO, fecha, litros, soles } from "./formato";
+import { CILINDRO, ESTADOS, METODO, fecha, hora, litros, soles } from "./formato";
 
 const AZUL: [number, number, number] = [3, 105, 161];
 
@@ -25,9 +25,9 @@ function encabezado(doc: jsPDF, titulo: string, subtitulo: string) {
 
 const finalY = (doc: jsPDF) => (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 
-export function pdfReporte(r: Reporte) {
+export function pdfReporte(r: Reporte, detalle: Reporte["detalle"] = r.detalle, filtro = "Todos") {
   const doc = new jsPDF();
-  encabezado(doc, "Reporte consolidado", `Periodo: ${fecha(r.desde)} al ${fecha(r.hasta)}`);
+  encabezado(doc, "Reporte consolidado", `Periodo: ${fecha(r.desde)} al ${fecha(r.hasta)} · Estado: ${filtro}`);
 
   autoTable(doc, {
     startY: 53,
@@ -35,13 +35,15 @@ export function pdfReporte(r: Reporte) {
     body: [
       ["Pedidos registrados", String(r.pedidos_total)],
       ["Pedidos entregados", String(r.entregados)],
-      ["Cilindros despachados", String(r.cilindros_despachados)],
-      ["Volumen despachado", litros(r.litros_despachados)],
-      ["Limpiezas de cilindro realizadas", String(r.limpiezas)],
+      ["Pedidos rechazados", `${r.por_estado.rechazado ?? 0} (${r.tasa_rechazo}%)`],
+      ["Litros entregados", litros(r.litros_entregados)],
+      ["Litros aceptados por entregar", litros(r.litros_pendientes)],
+      ["Servicios de limpieza de cilindro", String(r.limpiezas)],
       ["Facturado por agua", soles(r.facturado_agua)],
       ["Facturado por limpieza", soles(r.facturado_limpieza)],
-      ["Facturación acumulada (entregados)", soles(r.facturado_total)],
-      ["Cobrado pendiente de entrega", soles(r.cobrado_por_entregar)],
+      ["Monto facturado total (entregados)", soles(r.facturado_total)],
+      ["Ticket promedio", soles(r.ticket_promedio)],
+      ["Cobrado por adelantado pendiente de entrega", soles(r.cobrado_por_entregar)],
     ],
     headStyles: { fillColor: AZUL },
     columnStyles: { 1: { halign: "right", fontStyle: "bold" } },
@@ -67,10 +69,11 @@ export function pdfReporte(r: Reporte) {
 
   autoTable(doc, {
     startY: finalY(doc) + 6,
-    head: [["#", "Fecha", "Poblador", "Cil.", "Litros", "Limp.", "Total", "Pago", "Estado", "Higiene"]],
-    body: r.detalle.map((d) => [
-      String(d.id), fecha(d.fecha), d.poblador, String(d.cilindros), litros(d.litros), d.limpieza ? "Sí" : "No",
-      soles(d.total), `${METODO[d.metodo_pago]} ${d.codigo_operacion}`, ESTADOS[d.estado].texto,
+    head: [["#", "Registro", "Poblador", "Litros", "Limp.", "Total", "Pago", "Atención", "Estado", "Higiene"]],
+    body: detalle.map((d) => [
+      String(d.id), fecha(d.fecha), d.poblador, litros(d.litros), d.limpieza ? "Sí" : "No",
+      soles(d.total), `${METODO[d.metodo_pago]} ${d.codigo_operacion}`,
+      d.fecha_programada ? `${fecha(d.fecha_programada)} ${hora(d.hora_programada)}` : "—", ESTADOS[d.estado].texto,
       d.estado_cilindro ? CILINDRO[d.estado_cilindro].texto : "—",
     ]),
     headStyles: { fillColor: AZUL },
@@ -82,21 +85,20 @@ export function pdfReporte(r: Reporte) {
 
 export function pdfHojaRuta(fechaRuta: string, base: string, paradas: Pedido[], km: number) {
   const doc = new jsPDF();
-  const totalCil = paradas.reduce((s, p) => s + p.cilindros, 0);
   const totalL = paradas.reduce((s, p) => s + p.litros, 0);
   encabezado(doc, "Hoja de ruta", `Entrega: ${fecha(fechaRuta)} · Salida: ${base}`);
   doc.setFontSize(11);
-  doc.text(`${paradas.length} paradas · ${totalCil} cilindros · ${litros(totalL)} · ${km.toFixed(1)} km aprox.`, 14, 55);
+  doc.text(`${paradas.length} paradas · ${litros(totalL)} · ${km.toFixed(1)} km aprox.`, 14, 55);
   autoTable(doc, {
     startY: 60,
-    head: [["Parada", "Poblador / Celular", "Dirección y referencia", "Cil.", "Limpieza", "Entregado"]],
+    head: [["Parada", "Hora", "Poblador / Celular", "Dirección y referencia", "Litros", "Limpieza", "Entregado"]],
     body: paradas.map((p, i) => [
-      String(i + 1), `${p.poblador}\n${p.telefono}`, `${p.direccion ?? ""}\n${p.referencia ?? ""}`,
-      String(p.cilindros), p.limpieza ? "Sí" : "No", "[  ]",
+      String(i + 1), hora(p.hora_programada), `${p.poblador}\n${p.telefono}`, `${p.direccion ?? ""}\n${p.referencia ?? ""}`,
+      litros(p.litros), p.limpieza ? "Sí" : "No", "[  ]",
     ]),
     headStyles: { fillColor: AZUL },
     styles: { fontSize: 9, cellPadding: 3 },
-    columnStyles: { 0: { halign: "center", fontStyle: "bold" }, 3: { halign: "center" }, 5: { halign: "center" } },
+    columnStyles: { 0: { halign: "center", fontStyle: "bold" }, 1: { fontStyle: "bold" }, 4: { halign: "right" }, 6: { halign: "center" } },
   });
   doc.save(`hoja-ruta-${fechaRuta}.pdf`);
 }

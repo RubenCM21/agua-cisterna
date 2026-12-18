@@ -4,7 +4,7 @@ import { Aviso, Boton, BotonLink, Cargando, Contenido, Encabezado, Fila, Insigni
 import { LineaTiempo } from "@/components/LineaTiempo";
 import { useSesion } from "@/lib/sesion";
 import { rpc } from "@/lib/supabase";
-import { CILINDRO, ESTADOS, METODO, fecha, litros, soles } from "@/lib/formato";
+import { CILINDRO, ESTADOS, METODO, fecha, hora, litros, soles } from "@/lib/formato";
 import type { Evento, Pedido } from "@/lib/tipos";
 
 const EN_CURSO = ["por_validar", "confirmado", "programado"];
@@ -16,6 +16,15 @@ export default function InicioPoblador() {
   const [error, setError] = useState("");
   const [cancelando, setCancelando] = useState(false);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
+  // Confirmación del registro: se muestra una vez, justo después de enviar el pedido.
+  // (Se lee en un efecto: Next conserva el estado de las pantallas ya visitadas y los efectos se re-ejecutan al volver.)
+  const [recienCreado, setRecienCreado] = useState<string | null>(null);
+  useEffect(() => {
+    const id = sessionStorage.getItem("aguaya_pedido_nuevo");
+    if (!id) return;
+    sessionStorage.removeItem("aguaya_pedido_nuevo");
+    setRecienCreado(id); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []);
 
   const cargar = useCallback(async () => {
     if (!sesion) return;
@@ -59,28 +68,37 @@ export default function InicioPoblador() {
       <Encabezado titulo={`Hola, ${sesion.usuario.nombre.split(" ")[0]}`} subtitulo={sesion.usuario.direccion ?? ""} />
       <Contenido conNav>
         {error && <Aviso>{error}</Aviso>}
+        {recienCreado && activo?.estado === "por_validar" && (
+          <Aviso tipo="exito">
+            <b>✅ Pedido #{recienCreado} registrado.</b> Pagaste {soles(activo.total)}. Te mostraremos aquí si fue aceptado o rechazado.
+          </Aviso>
+        )}
 
         {activo ? (
           <Tarjeta className="space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-sm text-slate-600">Pedido #{activo.id}</p>
-                <p className="text-2xl font-bold">{activo.cilindros} cilindros</p>
-                <p className="text-slate-700">{litros(activo.litros)}{activo.limpieza ? " + limpieza" : ""}</p>
+                <p className="text-2xl font-bold">{litros(activo.litros)}</p>
+                <p className="text-slate-700">{activo.limpieza ? "Agua + limpieza de cilindro" : "Solo agua"}</p>
               </div>
               <Insignia estado={activo.estado} />
             </div>
-            {activo.estado === "programado" && activo.fecha_programada && (
+            {activo.fecha_programada && (
               <div className="rounded-xl bg-indigo-50 p-4 text-indigo-950">
-                <p className="text-sm">Llega el</p>
-                <p className="text-xl font-bold capitalize">{fecha(activo.fecha_programada)}</p>
-                <p className="text-sm">Eres la parada #{activo.orden_ruta} de la ruta. Ten tus cilindros listos.</p>
+                <p className="text-sm">✅ Pedido aceptado. Entrega programada para el</p>
+                <p className="text-xl font-bold capitalize">{fecha(activo.fecha_programada)} · {hora(activo.hora_programada)}</p>
+                <p className="text-sm">
+                  {activo.orden_ruta ? `Eres la parada #${activo.orden_ruta} de la ruta. ` : ""}Ten tus cilindros listos.
+                </p>
               </div>
             )}
             <p className="text-slate-700">{ESTADOS[activo.estado].ayuda}</p>
             <LineaTiempo actual={activo.estado} eventos={eventos} />
             <div className="border-t border-slate-200 pt-3">
-              <Fila k="Pagado" v={`${soles(activo.total)} · ${METODO[activo.metodo_pago]}`} />
+              <Fila k="Agua" v={soles(activo.monto_agua)} />
+              {activo.limpieza && <Fila k="Limpieza de cilindro" v={soles(activo.monto_limpieza)} />}
+              <Fila k="Total pagado" v={<b>{`${soles(activo.total)} · ${METODO[activo.metodo_pago]}`}</b>} />
               <Fila k="N.º de operación" v={activo.codigo_operacion} />
             </div>
             {activo.estado === "por_validar" && (
@@ -118,8 +136,9 @@ export default function InicioPoblador() {
               <li key={p.id}>
                 <Tarjeta className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="font-semibold">{p.cilindros} cil. · {soles(p.total)}</p>
+                    <p className="font-semibold">{litros(p.litros)}{p.limpieza ? " + limpieza" : ""} · {soles(p.total)}</p>
                     <p className="text-sm text-slate-600">#{p.id} · {fecha(p.entregado_en ?? p.creado_en)}</p>
+                    {p.estado === "rechazado" && p.motivo_rechazo && <p className="text-sm text-red-800">Motivo: {p.motivo_rechazo}</p>}
                     {p.estado_cilindro && (
                       <span className={`mt-1 inline-block rounded px-2 text-xs font-medium ${CILINDRO[p.estado_cilindro].clase}`}>
                         Cilindro: {CILINDRO[p.estado_cilindro].texto}

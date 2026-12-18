@@ -6,7 +6,7 @@ Usuarios objetivo: familias de asentamientos humanos (celulares de gama baja, da
 |---|---|
 | **Lenguaje del usuario** (Nielsen #2) | Español simple y local: “cilindros”, “Yape”, “número de operación”, “Mz. / Lt. / AA.HH.”, “referencia”. Sin jerga técnica. |
 | **Visibilidad del estado** (#1) | Línea de tiempo de 4 pasos en el pedido; insignias de color por estado; la familia ve fecha y n.º de parada; las listas se refrescan solas cada 30 s. |
-| **Prevención de errores** (#5) | Stepper +/− en vez de teclear cantidades; teclado numérico en celular/clave/operación; el total se calcula a la vista antes de pagar; un pedido activo a la vez (se avisa antes de llenar nada); confirmación antes de cancelar; rechazo con motivos rápidos. |
+| **Prevención de errores** (#5) | Litros con atajos (200/500/1000/2000 L) y botones ±100 L, con límites mínimo/máximo visibles; teclado numérico en celular/clave/operación; el total se calcula a la vista antes de pagar; un pedido activo a la vez (se avisa antes de llenar nada); confirmación antes de cancelar; rechazo con motivos rápidos. |
 | **Reconocer antes que recordar** (#6) | Acceso con celular + clave de 4 dígitos (sin correo). Número Yape con botón “Copiar”. Resumen del pedido antes de enviarlo. |
 | **Flexibilidad y eficiencia** (#7) | GPS en un toque con ajuste manual del pin; atajos “Hoy / Mañana / 7 días / Este mes”; la ruta se optimiza sola y se puede reordenar con ▲▼; botón “Navegar” abre Google Maps. |
 | **Diseño minimalista** (#8) | Una tarea por pantalla, flujos de 2 pasos con barra de progreso, una acción principal por vista. |

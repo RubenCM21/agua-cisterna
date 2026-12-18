@@ -5,7 +5,7 @@ import { Aviso, Boton, Cargando, Campo, Contenido, Encabezado, Tarjeta } from "@
 import { Mapa } from "@/components/Mapa";
 import { cerrarSesion, useSesion } from "@/lib/sesion";
 import { rpc } from "@/lib/supabase";
-import { fecha, soles } from "@/lib/formato";
+import { fecha, soles, solesLitro } from "@/lib/formato";
 import type { Config } from "@/lib/tipos";
 
 export default function Tarifas() {
@@ -26,8 +26,8 @@ export default function Tarifas() {
     setCargando(true); setMsg(null);
     try {
       const n = await rpc<Config>("actualizar_config", {
-        p_token: sesion.token, p_precio_cilindro: Number(c.precio_cilindro), p_litros_por_cilindro: Number(c.litros_por_cilindro),
-        p_precio_limpieza: Number(c.precio_limpieza), p_base_nombre: c.base_nombre, p_base_lat: c.base_lat, p_base_lng: c.base_lng, p_yape_numero: c.yape_numero,
+        p_token: sesion.token, p_precio_litro: Number(c.precio_litro), p_monto_limpieza: Number(c.monto_limpieza),
+        p_base_nombre: c.base_nombre, p_base_lat: c.base_lat, p_base_lng: c.base_lng, p_yape_numero: c.yape_numero,
       });
       setC(n);
       setMsg({ tipo: "exito", texto: "Tarifas guardadas. Se aplican a los pedidos nuevos; los ya pagados mantienen su precio." });
@@ -41,11 +41,15 @@ export default function Tarifas() {
       <Contenido conNav>
         <form onSubmit={guardar} className="space-y-4">
           <Tarjeta className="space-y-4">
-            <h2 className="text-lg font-bold">Precios</h2>
-            <Campo id="pc" etiqueta="Precio por cilindro (S/)" type="number" inputMode="decimal" step="0.10" min="0.1" value={c.precio_cilindro} onChange={num("precio_cilindro")} />
-            <Campo id="lc" etiqueta="Litros por cilindro" type="number" inputMode="numeric" min="1" value={c.litros_por_cilindro} onChange={num("litros_por_cilindro")}
-              ayuda={`Equivale a ${soles(Number(c.precio_cilindro) / Math.max(1, Number(c.litros_por_cilindro)) * 1000)} por m³.`} />
-            <Campo id="pl" etiqueta="Limpieza por cilindro (S/)" type="number" inputMode="decimal" step="0.10" min="0" value={c.precio_limpieza} onChange={num("precio_limpieza")} />
+            <h2 className="text-lg font-bold">Tarifas vigentes</h2>
+            <Campo id="pl" etiqueta="Precio del litro de agua (S/)" type="number" inputMode="decimal" step="0.001" min="0.001" value={c.precio_litro} onChange={num("precio_litro")}
+              ayuda={`Equivale a ${soles(Number(c.precio_litro) * 200)} por cilindro de 200 L · ${soles(Number(c.precio_litro) * 1000)} por m³.`} />
+            <Campo id="ml" etiqueta="Monto fijo por limpieza de cilindro (S/)" type="number" inputMode="decimal" step="0.50" min="0" value={c.monto_limpieza} onChange={num("monto_limpieza")}
+              ayuda="Se suma una sola vez al pedido cuando el poblador elige “Agua y limpieza”." />
+            <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
+              Ejemplo: 500 L solo agua = <b>{soles(500 * Number(c.precio_litro))}</b> · 500 L + limpieza = <b>{soles(500 * Number(c.precio_litro) + Number(c.monto_limpieza))}</b>
+              <span className="block text-slate-500">Precio actual: {solesLitro(c.precio_litro)} por litro.</span>
+            </div>
             <Campo id="yp" etiqueta="Número Yape / Plin para cobrar" inputMode="numeric" maxLength={9} value={c.yape_numero}
               onChange={(e) => setC({ ...c, yape_numero: e.target.value.replace(/\D/g, "") })} />
           </Tarjeta>

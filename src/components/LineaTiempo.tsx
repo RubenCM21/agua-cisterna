@@ -3,9 +3,9 @@ import type { Estado, Evento } from "@/lib/tipos";
 import { fecha } from "@/lib/formato";
 
 const FLUJO: { estado: Estado; texto: string }[] = [
-  { estado: "por_validar", texto: "Pedido y pago enviados" },
-  { estado: "confirmado", texto: "Pago confirmado" },
-  { estado: "programado", texto: "Entrega programada" },
+  { estado: "por_validar", texto: "Pedido registrado y pago enviado" },
+  { estado: "confirmado", texto: "Pedido aceptado · fecha y hora asignadas" },
+  { estado: "programado", texto: "Incluido en la ruta del camión" },
   { estado: "entregado", texto: "Agua entregada" },
 ];
 

@@ -3,13 +3,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Aviso, Boton, BotonLink, Cargando, Contenido, Encabezado, Fila, Insignia, Tarjeta, Vacio } from "@/components/ui";
 import { useSesion } from "@/lib/sesion";
 import { rpc } from "@/lib/supabase";
-import { METODO, fecha, litros, soles } from "@/lib/formato";
+import { METODO, fecha, hora, hoyLima, litros, soles } from "@/lib/formato";
 import type { Pedido } from "@/lib/tipos";
 
 type Pestana = "por_validar" | "confirmado" | "programado";
 const PESTANAS: { id: Pestana; texto: string }[] = [
   { id: "por_validar", texto: "Validar" },
-  { id: "confirmado", texto: "Programar" },
+  { id: "confirmado", texto: "Aceptados" },
   { id: "programado", texto: "En ruta" },
 ];
 const MOTIVOS = ["Pago no recibido", "Monto incorrecto", "N.º de operación no coincide", "Fuera de zona de reparto"];
@@ -39,11 +39,14 @@ export default function PedidosDistribuidor() {
   const conteo = (e: Pestana) => pedidos.filter((p) => p.estado === e).length;
   const lista = pedidos.filter((p) => p.estado === pestana);
 
-  const validar = async (p: Pedido, aprobar: boolean, motivo?: string) => {
+  const validar = async (p: Pedido, aprobar: boolean, extra: { motivo?: string; fecha?: string; hora?: string }) => {
     setError(""); setAviso("");
     try {
-      await rpc("validar_pedido", { p_token: sesion.token, p_id: p.id, p_aprobar: aprobar, p_motivo: motivo ?? null });
-      setAviso(aprobar ? `Pago de ${p.poblador} aprobado. Ya puedes incluirlo en la ruta.` : `Pedido #${p.id} rechazado.`);
+      await rpc("validar_pedido", {
+        p_token: sesion.token, p_id: p.id, p_aprobar: aprobar, p_motivo: extra.motivo ?? null,
+        p_fecha: extra.fecha ?? null, p_hora: extra.hora ?? null,
+      });
+      setAviso(aprobar ? `Pedido de ${p.poblador} aceptado para el ${fecha(extra.fecha!)} a las ${extra.hora}. Ya aparece en la ruta de ese día.` : `Pedido #${p.id} rechazado. El poblador verá el motivo.`);
       await cargar();
     } catch (e) { setError((e as Error).message); }
   };
@@ -65,10 +68,10 @@ export default function PedidosDistribuidor() {
         {error && <Aviso>{error}</Aviso>}
         {aviso && <Aviso tipo="exito">{aviso}</Aviso>}
         {pestana === "confirmado" && lista.length > 0 && (
-          <BotonLink href="/distribuidor/ruta">🚚 Armar ruta con {lista.length} pedido{lista.length > 1 ? "s" : ""}</BotonLink>
+          <BotonLink href="/distribuidor/ruta">🚚 Ordenar la ruta de entrega</BotonLink>
         )}
         {lista.length === 0 ? (
-          <Vacio titulo={pestana === "por_validar" ? "No hay pagos por revisar" : pestana === "confirmado" ? "No hay pedidos por programar" : "No hay entregas programadas"}
+          <Vacio titulo={pestana === "por_validar" ? "No hay pagos por revisar" : pestana === "confirmado" ? "No hay pedidos aceptados sin ruta" : "No hay entregas programadas"}
             texto="Esta lista se actualiza sola cada 30 segundos." />
         ) : (
           <ul className="space-y-3">
@@ -80,14 +83,19 @@ export default function PedidosDistribuidor() {
   );
 }
 
-function TarjetaPedido({ p, onValidar }: { p: Pedido; onValidar: (p: Pedido, ok: boolean, motivo?: string) => Promise<void> }) {
-  const [rechazando, setRechazando] = useState(false);
+const HORAS = ["08:00", "10:00", "12:00", "14:00", "16:00"];
+
+function TarjetaPedido({ p, onValidar }:
+  { p: Pedido; onValidar: (p: Pedido, ok: boolean, extra: { motivo?: string; fecha?: string; hora?: string }) => Promise<void> }) {
+  const [modo, setModo] = useState<"" | "aceptar" | "rechazar">("");
   const [motivo, setMotivo] = useState("");
+  const [dia, setDia] = useState(() => hoyLima(1));
+  const [horaSel, setHoraSel] = useState("10:00");
   const [cargando, setCargando] = useState<"" | "ok" | "no">("");
 
   const accion = async (ok: boolean) => {
     setCargando(ok ? "ok" : "no");
-    await onValidar(p, ok, motivo);
+    await onValidar(p, ok, ok ? { fecha: dia, hora: horaSel } : { motivo });
     setCargando("");
   };
 
@@ -102,11 +110,11 @@ function TarjetaPedido({ p, onValidar }: { p: Pedido; onValidar: (p: Pedido, ok:
           <Insignia estado={p.estado} />
         </div>
         <div className="rounded-xl bg-slate-50 p-3">
-          <Fila k="Pedido" v={<b>{p.cilindros} cil. · {litros(p.litros)}</b>} />
-          {p.limpieza && <Fila k="Limpieza" v="🧽 Sí" />}
+          <Fila k="Pedido" v={<b>{litros(p.litros)}</b>} />
+          <Fila k="Servicio" v={p.limpieza ? "💧 + 🧽 Agua y limpieza" : "💧 Solo agua"} />
           <Fila k="Dirección" v={p.direccion} />
           {p.referencia && <Fila k="Referencia" v={p.referencia} />}
-          {p.fecha_programada && <Fila k="Entrega" v={`${fecha(p.fecha_programada)} · parada #${p.orden_ruta}`} />}
+          {p.fecha_programada && <Fila k="Atención" v={<b>{`${fecha(p.fecha_programada)} · ${hora(p.hora_programada)}`}{p.orden_ruta ? ` · parada #${p.orden_ruta}` : ""}</b>} />}
         </div>
         <div className={`rounded-xl p-3 ${p.estado === "por_validar" ? "bg-amber-50 ring-1 ring-amber-200" : "bg-slate-50"}`}>
           <Fila k="Monto pagado" v={<b className="text-lg">{soles(p.total)}</b>} />
@@ -114,7 +122,29 @@ function TarjetaPedido({ p, onValidar }: { p: Pedido; onValidar: (p: Pedido, ok:
           <Fila k="Enviado" v={fecha(p.creado_en, true)} />
         </div>
         {p.estado === "por_validar" && (
-          rechazando ? (
+          modo === "aceptar" ? (
+            <div className="space-y-3 rounded-xl bg-emerald-50 p-3">
+              <p className="font-semibold text-emerald-950">¿Cuándo lo atenderás?</p>
+              <div className="flex gap-2">
+                <input type="date" aria-label="Fecha de atención" value={dia} min={hoyLima()} onChange={(e) => setDia(e.target.value)}
+                  className="min-h-12 flex-1 rounded-xl border-2 border-emerald-200 bg-white px-3" />
+                <button type="button" onClick={() => setDia(hoyLima())} className={`min-h-12 rounded-xl px-3 text-sm font-semibold ring-1 ${dia === hoyLima() ? "bg-emerald-700 text-white ring-emerald-700" : "bg-white ring-emerald-300"}`}>Hoy</button>
+                <button type="button" onClick={() => setDia(hoyLima(1))} className={`min-h-12 rounded-xl px-3 text-sm font-semibold ring-1 ${dia === hoyLima(1) ? "bg-emerald-700 text-white ring-emerald-700" : "bg-white ring-emerald-300"}`}>Mañana</button>
+              </div>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Hora de atención">
+                {HORAS.map((h) => (
+                  <button key={h} type="button" onClick={() => setHoraSel(h)} aria-pressed={horaSel === h}
+                    className={`min-h-11 rounded-full px-3 text-sm font-semibold ring-1 ${horaSel === h ? "bg-emerald-700 text-white ring-emerald-700" : "bg-white ring-emerald-300"}`}>{h}</button>
+                ))}
+                <input type="time" aria-label="Otra hora" value={horaSel} onChange={(e) => setHoraSel(e.target.value)}
+                  className="min-h-11 rounded-full border-2 border-emerald-200 bg-white px-3 text-sm" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Boton variante="secundario" onClick={() => setModo("")}>Volver</Boton>
+                <Boton variante="exito" disabled={!dia || !horaSel} cargando={cargando === "ok"} onClick={() => accion(true)}>Aceptar</Boton>
+              </div>
+            </div>
+          ) : modo === "rechazar" ? (
             <div className="space-y-3 rounded-xl bg-red-50 p-3">
               <p className="font-semibold text-red-900">¿Por qué rechazas este pago?</p>
               <div className="flex flex-wrap gap-2">
@@ -126,14 +156,14 @@ function TarjetaPedido({ p, onValidar }: { p: Pedido; onValidar: (p: Pedido, ok:
               <input aria-label="Otro motivo" placeholder="Otro motivo…" value={motivo} onChange={(e) => setMotivo(e.target.value)}
                 className="min-h-12 w-full rounded-xl border-2 border-red-200 bg-white px-3" />
               <div className="grid grid-cols-2 gap-2">
-                <Boton variante="secundario" onClick={() => setRechazando(false)}>Volver</Boton>
+                <Boton variante="secundario" onClick={() => setModo("")}>Volver</Boton>
                 <Boton variante="peligro" disabled={!motivo.trim()} cargando={cargando === "no"} onClick={() => accion(false)}>Rechazar</Boton>
               </div>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <Boton variante="peligro" onClick={() => setRechazando(true)}>✕ Rechazar</Boton>
-              <Boton variante="exito" cargando={cargando === "ok"} onClick={() => accion(true)}>✓ Aprobar pago</Boton>
+              <Boton variante="peligro" onClick={() => setModo("rechazar")}>✕ Rechazar</Boton>
+              <Boton variante="exito" onClick={() => setModo("aceptar")}>✓ Aceptar</Boton>
             </div>
           )
         )}

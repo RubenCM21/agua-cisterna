@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Aviso, Boton, BotonLink, Cargando, Campo, Contenido, Encabezado, Fila, Tarjeta } from "@/components/ui";
 import { useSesion } from "@/lib/sesion";
 import { rpc } from "@/lib/supabase";
-import { litros, soles } from "@/lib/formato";
+import { litros, soles, solesLitro } from "@/lib/formato";
 import type { Config, Pedido } from "@/lib/tipos";
 
 const METODOS = [
@@ -18,7 +18,7 @@ export default function Pedir() {
   const router = useRouter();
   const [config, setConfig] = useState<Config | null>(null);
   const [paso, setPaso] = useState<1 | 2>(1);
-  const [cilindros, setCilindros] = useState(2);
+  const [litrosPedido, setLitrosPedido] = useState(500);
   const [limpieza, setLimpieza] = useState(false);
   const [metodo, setMetodo] = useState<(typeof METODOS)[number]["id"]>("yape");
   const [codigo, setCodigo] = useState("");
@@ -51,9 +51,11 @@ export default function Pedir() {
     </>
   );
 
-  const montoAgua = cilindros * config.precio_cilindro;
-  const montoLimp = limpieza ? cilindros * config.precio_limpieza : 0;
+  const montoAgua = Math.round(litrosPedido * config.precio_litro * 100) / 100;
+  const montoLimp = limpieza ? Number(config.monto_limpieza) : 0;
   const total = montoAgua + montoLimp;
+  const litrosValidos = litrosPedido >= config.litros_minimo && litrosPedido <= config.litros_maximo;
+  const cambiar = (n: number) => setLitrosPedido(Math.max(config.litros_minimo, Math.min(config.litros_maximo, n)));
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +63,8 @@ export default function Pedir() {
     setError("");
     setCargando(true);
     try {
-      await rpc("crear_pedido", { p_token: sesion.token, p_cilindros: cilindros, p_limpieza: limpieza, p_metodo_pago: metodo, p_codigo_operacion: codigo });
+      const nuevo = await rpc<Pedido>("crear_pedido", { p_token: sesion.token, p_litros: litrosPedido, p_limpieza: limpieza, p_metodo_pago: metodo, p_codigo_operacion: codigo });
+      sessionStorage.setItem("aguaya_pedido_nuevo", String(nuevo.id));
       router.replace("/poblador");
     } catch (err) {
       setError((err as Error).message);
@@ -77,42 +80,66 @@ export default function Pedir() {
 
   return (
     <>
-      <Encabezado titulo="Pedir agua" subtitulo={`Paso ${paso} de 2 · ${paso === 1 ? "¿Cuánto necesitas?" : "Paga y confirma"}`}
+      <Encabezado titulo="Pedir agua" subtitulo={`Paso ${paso} de 2 · ${paso === 1 ? "Litros y servicio" : "Paga y confirma"}`}
         atras={paso === 1 ? "/poblador" : undefined}
         accion={paso === 2 ? <button onClick={() => setPaso(1)} className="min-h-11 rounded-lg px-3 hover:bg-sky-600">Atrás</button> : undefined} />
       <Contenido conNav>
         {paso === 1 ? (
           <>
             <Tarjeta className="space-y-4">
-              <p className="text-lg font-semibold" id="lbl-cil">Cilindros de agua</p>
-              <div className="flex items-center justify-between gap-3" role="group" aria-labelledby="lbl-cil">
-                <button type="button" aria-label="Quitar un cilindro" onClick={() => setCilindros(Math.max(1, cilindros - 1))}
-                  disabled={cilindros <= 1}
-                  className="grid size-16 place-items-center rounded-2xl bg-sky-100 text-4xl font-bold text-sky-800 disabled:opacity-40">−</button>
-                <div className="text-center" aria-live="polite">
-                  <p className="text-5xl font-extrabold tabular-nums">{cilindros}</p>
-                  <p className="text-slate-600">{litros(cilindros * config.litros_por_cilindro)}</p>
-                </div>
-                <button type="button" aria-label="Agregar un cilindro" onClick={() => setCilindros(Math.min(50, cilindros + 1))}
-                  className="grid size-16 place-items-center rounded-2xl bg-sky-700 text-4xl font-bold text-white">+</button>
+              <p className="text-lg font-semibold" id="lbl-litros">¿Cuántos litros necesitas?</p>
+              <div className="grid grid-cols-4 gap-2" role="group" aria-label="Cantidades frecuentes">
+                {[200, 500, 1000, 2000].map((n) => (
+                  <button key={n} type="button" onClick={() => cambiar(n)} aria-pressed={litrosPedido === n}
+                    className={`min-h-12 rounded-xl font-semibold ring-2 ${litrosPedido === n ? "bg-sky-700 text-white ring-sky-700" : "bg-white ring-slate-200"}`}>
+                    {n >= 1000 ? `${n / 1000} mil` : n} L
+                  </button>
+                ))}
               </div>
-              <p className="text-center text-sm text-slate-600">Cada cilindro: {config.litros_por_cilindro} litros a {soles(config.precio_cilindro)}</p>
+              <div className="flex items-center justify-between gap-3" role="group" aria-labelledby="lbl-litros">
+                <button type="button" aria-label="Quitar 100 litros" onClick={() => cambiar(litrosPedido - 100)}
+                  disabled={litrosPedido <= config.litros_minimo}
+                  className="grid size-14 shrink-0 place-items-center rounded-2xl bg-sky-100 text-3xl font-bold text-sky-800 disabled:opacity-40">−</button>
+                <label className="flex-1 text-center">
+                  <span className="sr-only">Litros</span>
+                  <input type="number" inputMode="numeric" min={config.litros_minimo} max={config.litros_maximo} step={50}
+                    value={litrosPedido || ""} onChange={(e) => setLitrosPedido(Number(e.target.value.replace(/\D/g, "")))}
+                    className="w-full bg-transparent text-center text-5xl font-extrabold tabular-nums focus:outline-none" />
+                  <span className="block text-slate-600">litros</span>
+                </label>
+                <button type="button" aria-label="Agregar 100 litros" onClick={() => cambiar(litrosPedido + 100)}
+                  disabled={litrosPedido >= config.litros_maximo}
+                  className="grid size-14 shrink-0 place-items-center rounded-2xl bg-sky-700 text-3xl font-bold text-white disabled:opacity-40">+</button>
+              </div>
+              <p className={`text-center text-sm ${litrosValidos ? "text-slate-600" : "font-medium text-red-700"}`}>
+                {litrosValidos
+                  ? `Precio: ${solesLitro(config.precio_litro)} por litro · un cilindro común tiene ~200 L`
+                  : `Pide entre ${config.litros_minimo} y ${config.litros_maximo.toLocaleString("es-PE")} litros.`}
+              </p>
             </Tarjeta>
 
-            <label className={`flex cursor-pointer items-start gap-4 rounded-2xl p-4 ring-2 transition ${limpieza ? "bg-sky-50 ring-sky-600" : "bg-white ring-slate-200"}`}>
-              <input type="checkbox" checked={limpieza} onChange={(e) => setLimpieza(e.target.checked)} className="mt-1 size-6 accent-sky-700" />
-              <span>
-                <span className="block text-lg font-semibold">🧽 Limpiar mis cilindros</span>
-                <span className="block text-slate-600">Lavado y desinfección antes de llenar. {soles(config.precio_limpieza)} por cilindro.</span>
-              </span>
-            </label>
+            <fieldset className="space-y-2">
+              <legend className="mb-1 text-lg font-semibold">¿Qué servicio necesitas?</legend>
+              {[
+                { v: false, t: "💧 Solo agua", d: `${litros(litrosPedido)} × ${solesLitro(config.precio_litro)}` },
+                { v: true, t: "💧 + 🧽 Agua y limpieza del cilindro", d: `Lavado y desinfección antes de llenar. Monto fijo adicional de ${soles(config.monto_limpieza)}.` },
+              ].map((o) => (
+                <label key={String(o.v)} className={`flex cursor-pointer items-start gap-4 rounded-2xl p-4 ring-2 transition ${limpieza === o.v ? "bg-sky-50 ring-sky-600" : "bg-white ring-slate-200"}`}>
+                  <input type="radio" name="servicio" checked={limpieza === o.v} onChange={() => setLimpieza(o.v)} className="mt-1 size-6 accent-sky-700" />
+                  <span>
+                    <span className="block text-lg font-semibold">{o.t}</span>
+                    <span className="block text-slate-600">{o.d}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
 
             <Tarjeta>
-              <Fila k={`Agua (${cilindros} × ${soles(config.precio_cilindro)})`} v={soles(montoAgua)} />
-              {limpieza && <Fila k={`Limpieza (${cilindros} × ${soles(config.precio_limpieza)})`} v={soles(montoLimp)} />}
+              <Fila k={`Agua (${litros(litrosPedido)} × ${solesLitro(config.precio_litro)})`} v={soles(montoAgua)} />
+              {limpieza && <Fila k="Limpieza de cilindro (monto fijo)" v={soles(montoLimp)} />}
               <div className="mt-2 border-t border-slate-200 pt-2"><Fila k="Total a pagar" v={soles(total)} fuerte /></div>
             </Tarjeta>
-            <Boton onClick={() => setPaso(2)}>Continuar al pago · {soles(total)}</Boton>
+            <Boton onClick={() => setPaso(2)} disabled={!litrosValidos}>Continuar al pago · {soles(total)}</Boton>
           </>
         ) : (
           <form onSubmit={enviar} className="space-y-4" noValidate>
@@ -148,14 +175,14 @@ export default function Pedir() {
             </Tarjeta>
 
             <Tarjeta>
-              <Fila k="Pedido" v={`${cilindros} cilindros · ${litros(cilindros * config.litros_por_cilindro)}`} />
-              <Fila k="Limpieza" v={limpieza ? "Sí" : "No"} />
+              <Fila k="Agua" v={litros(litrosPedido)} />
+              <Fila k="Limpieza de cilindro" v={limpieza ? "Sí" : "No"} />
               <Fila k="Entrega en" v={sesion.usuario.direccion} />
               <div className="mt-2 border-t border-slate-200 pt-2"><Fila k="Total" v={soles(total)} fuerte /></div>
             </Tarjeta>
             {error && <Aviso>{error}</Aviso>}
             <Boton type="submit" cargando={cargando}>Enviar pedido</Boton>
-            <p className="text-center text-sm text-slate-600">El distribuidor verificará tu pago y te avisará la fecha de entrega aquí.</p>
+            <p className="text-center text-sm text-slate-600">Al enviar verás tu pedido registrado. El distribuidor verificará tu pago y aquí verás si fue aceptado, con la fecha y hora de entrega.</p>
           </form>
         )}
       </Contenido>

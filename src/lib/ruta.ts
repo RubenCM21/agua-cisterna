@@ -59,6 +59,27 @@ export function optimizarRuta<T extends Punto>(base: Punto, paradas: T[]): T[] {
   return ruta;
 }
 
+/**
+ * Respeta el horario asignado a cada pedido y, dentro de cada hora, ordena por cercanía:
+ * el camión atiende primero las viviendas de las 08:00, luego las de las 10:00, etc.,
+ * y cada bloque arranca desde la última vivienda visitada.
+ */
+export function optimizarPorHorario<T extends Punto & { hora_programada: string | null }>(base: Punto, paradas: T[]): T[] {
+  const bloques = new Map<string, T[]>();
+  for (const p of paradas) {
+    const k = (p.hora_programada ?? "99:99").slice(0, 5);
+    bloques.set(k, [...(bloques.get(k) ?? []), p]);
+  }
+  const ruta: T[] = [];
+  let inicio = base;
+  for (const k of [...bloques.keys()].sort()) {
+    const tramo = optimizarRuta(inicio, bloques.get(k)!);
+    ruta.push(...tramo);
+    if (tramo.length) inicio = tramo[tramo.length - 1];
+  }
+  return ruta;
+}
+
 /** Enlace para abrir la ruta en Google Maps (navegación en el celular del chofer). */
 export function enlaceGoogleMaps(base: Punto, paradas: Punto[]) {
   if (!paradas.length) return "";

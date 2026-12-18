@@ -5,9 +5,9 @@ import { BotonLink } from "@/components/ui";
 import { inicioDe, leerSesion } from "@/lib/sesion";
 
 const PASOS = [
-  { icono: "💧", titulo: "Pide tus cilindros", texto: "Elige cuántos necesitas y si quieres limpieza." },
-  { icono: "📲", titulo: "Paga por Yape o Plin", texto: "Envía el número de operación desde la app." },
-  { icono: "🚚", titulo: "Recibe en tu casa", texto: "El camión sigue una ruta ordenada por cercanía." },
+  { icono: "💧", titulo: "Pide los litros que necesitas", texto: "Solo agua, o agua + limpieza de tu cilindro." },
+  { icono: "📲", titulo: "Paga por Yape o Plin", texto: "Registra el número de operación. Te avisamos si fue aceptado." },
+  { icono: "🚚", titulo: "Recibe en tu casa", texto: "En la fecha y hora asignadas, con una ruta ordenada por cercanía." },
 ];
 
 export default function Inicio() {
